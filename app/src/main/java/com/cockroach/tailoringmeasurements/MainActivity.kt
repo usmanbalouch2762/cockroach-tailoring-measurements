@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -82,6 +84,7 @@ import com.google.android.gms.common.api.ApiException
 import com.cockroach.tailoringmeasurements.data.AppLanguage
 import com.cockroach.tailoringmeasurements.data.AppStrings
 import com.cockroach.tailoringmeasurements.data.AuthManager
+import com.cockroach.tailoringmeasurements.data.base64ToBitmap
 import com.cockroach.tailoringmeasurements.data.Entry
 import com.cockroach.tailoringmeasurements.data.LanguagePrefs
 import com.cockroach.tailoringmeasurements.data.stringsFor
@@ -393,7 +396,7 @@ fun BookListScreen(
             // Shop cover — the tailor's own shop name + photo, like a book cover.
             ShopCoverCard(
                 shopName = profile.shopName,
-                imageUrl = profile.imageUrl,
+                imageBase64 = profile.shopImageBase64,
                 s = s,
                 onClick = onOpenProfile,
             )
@@ -430,7 +433,11 @@ fun BookListScreen(
 }
 
 @Composable
-fun ShopCoverCard(shopName: String, imageUrl: String, s: AppStrings, onClick: () -> Unit) {
+fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick: () -> Unit) {
+    // Shop photo is stored as a base64 JPEG string in Firestore — decode it here.
+    val bitmap = remember(imageBase64) {
+        if (imageBase64.isNotBlank()) base64ToBitmap(imageBase64) else null
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -446,9 +453,9 @@ fun ShopCoverCard(shopName: String, imageUrl: String, s: AppStrings, onClick: ()
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (imageUrl.isNotBlank()) {
-                AsyncImage(
-                    model = imageUrl,
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
                     contentDescription = s.shopPhoto,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -712,6 +719,7 @@ fun MeasurementField(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
+    val context = LocalContext.current
     val profile by vm.profile.collectAsState()
     val error by vm.error.collectAsState()
     val uploading by vm.uploading.collectAsState()
@@ -763,10 +771,24 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(8.dp))
-            val imageModel: Any? = pickedUri ?: profile.imageUrl.takeIf { it.isNotBlank() }
-            if (imageModel != null) {
+            // Saved shop photo (base64 in Firestore) or the freshly picked one.
+            val savedBitmap = remember(profile.shopImageBase64) {
+                if (profile.shopImageBase64.isNotBlank()) base64ToBitmap(profile.shopImageBase64)
+                else null
+            }
+            if (pickedUri != null) {
                 AsyncImage(
-                    model = imageModel,
+                    model = pickedUri,
+                    contentDescription = s.shopPhoto,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            } else if (savedBitmap != null) {
+                Image(
+                    bitmap = savedBitmap.asImageBitmap(),
                     contentDescription = s.shopPhoto,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -798,7 +820,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
             ) {
                 Icon(Icons.Filled.PhotoCamera, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (imageModel == null) s.choosePhoto else s.changePhoto)
+                Text(if (pickedUri == null && savedBitmap == null) s.choosePhoto else s.changePhoto)
             }
             Spacer(modifier = Modifier.height(20.dp))
             OutlinedTextField(
@@ -818,7 +840,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
             } else {
                 Button(
                     onClick = {
-                        vm.saveShopProfile(shopName.trim(), pickedUri) { onBack() }
+                        vm.saveShopProfile(shopName.trim(), pickedUri, context) { onBack() }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
