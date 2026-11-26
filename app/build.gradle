@@ -87,14 +87,13 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.3.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.0")
 
-    // Firebase — Auth (Google sign-in) + Firestore (cloud book) + Storage (shop photo)
+    // Firebase — Auth (Google sign-in) + Firestore (cloud book)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")
-    implementation("com.google.firebase:firebase-storage-ktx")
     // Classic Google Sign-In client (stable, no Credential Manager setup needed)
     implementation("com.google.android.gms:play-services-auth:21.2.0")
-    // Coil — loads the shop photo from its Firebase Storage URL / gallery Uri
+    // Coil — loads the freshly picked gallery photo preview
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
