@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Cockroach Tailoring Measurements — shop photos.
+// Each tailor can upload/read ONLY their own shop photo:
+// users/{userId}/shop.jpg (any file under their own users/{userId}/ folder).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/{fileName} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    // Everything else is closed.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
