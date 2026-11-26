@@ -16,8 +16,12 @@ name + shop photo. English + Roman Urdu, toggle in the menu
 - **Backend:** Firebase Auth (Google sign-in) + Cloud Firestore
   (`users/{uid}/entries`, fields in order: numberShumar, name,
   lambai, tera, bazo, chati, kamer, hip, gala, ghehra, shalwar,
-  poncha, otherDetails, createdAt, updatedAt) + Firebase Storage
-  (`users/{uid}/shop.jpg`, URL in `users/{uid}/profile/shop`).
+  poncha, otherDetails, createdAt, updatedAt) + shop profile
+  (`users/{uid}/profile/shop`: shopName + shopImageBase64 — the shop
+  photo is stored as a base64 JPEG string, max 512px, quality 70,
+  well under Firestore's 1 MB document limit, so it syncs with the
+  Gmail login. NO Firebase Storage is used — Storage now needs a
+  paid Blaze billing account, and this app stays 100% free.)
   Firestore offline persistence is ON — the book works without
   internet and syncs when back online. No ads. No photo attach on
   entries in v1. No prices anywhere.
@@ -53,22 +57,20 @@ need a separate release key.
 
 ## Setup still needed (browser work — do in this order)
 
-### 1. Firebase project (prefer NEW, under usmanbalouch2762@gmail.com)
+### 1. Firebase project — DONE
 
-Firebase console → Add project → name **Cockroach Tailoring
-Measurements**, project id `cockroach-tailoring-measurements` (or
-nearest free id) → Google Analytics OFF → Create. Fallback if creation
-is blocked: use the existing project **cockroach-ad-spy** (tool account
-darkvoices2762@gmail.com — Firestore + Auth already on, Methods lives
-there).
+Project **Cockroach Tailoring Measure** (`cockroach-tailoring-measure`,
+Google sign-in ON, Firestore production nam5 + own-data-only rules
+published, Android app `com.cockroach.tailoringmeasurements`
+registered with the SHA-1/SHA-256 above, `google-services.json` in
+`app/` and pushed). **No Cloud Storage — it now needs a paid Blaze
+billing account, so the shop photo is base64 in Firestore instead.**
 
-### 2. Enable Auth + Firestore + Storage in that project
+### 2. Enable Auth + Firestore in that project
 
 - **Build → Authentication → Sign-in method → Google → Enable → Save.**
 - **Build → Firestore Database → Create database → Production mode →
   location nam5 (or nearest) → Create.**
-- **Build → Storage → Get started → Production mode → same location
-  → Done.**
 
 ### 3. Add the Android app + SHA-1, download google-services.json
 
@@ -84,14 +86,11 @@ there).
   ("google-services.json is missing") — that is expected until this step
   is done.
 
-### 4. Publish the Firestore + Storage rules
+### 4. Publish the Firestore rules
 
 - Firestore Database → Rules → paste the contents of `firestore.rules`
   from this repo → Publish. (Each tailor can read/write only their own
   entries and their own shop profile.)
-- Storage → Rules → paste the contents of `storage.rules` from this
-  repo → Publish. (Each tailor can upload/read only their own shop
-  photo at `users/{uid}/shop.jpg`.)
 
 ### 5. GitHub Actions workflow file (cannot be pushed by API)
 
