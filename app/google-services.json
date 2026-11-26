@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "930382090448",
+    "project_id": "cockroach-tailoring-measure",
+    "storage_bucket": "cockroach-tailoring-measure.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:930382090448:android:bd78f78dbe3659f9e4ced5",
+        "android_client_info": {
+          "package_name": "com.cockroach.tailoringmeasurements"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "930382090448-4f50c5f13fkllk8h242b0169u0kt803g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cockroach.tailoringmeasurements",
+            "certificate_hash": "837d311eb3d18d0aa3803d519f8bbb78ec0f006c"
+          }
+        },
+        {
+          "client_id": "930382090448-36kj775ru6r5eph8r406gv460lgegtks.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaDWDOyLnD5A4DhF8qknObFzietHJTPfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "930382090448-36kj775ru6r5eph8r406gv460lgegtks.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
