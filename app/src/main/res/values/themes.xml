@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CockroachTailoringMeasurements" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ivory</item>
+        <item name="android:colorBackground">@color/ivory</item>
+        <item name="android:colorAccent">@color/deep_green</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:statusBarColor">@color/deep_green</item>
+        <item name="android:navigationBarColor">@color/ivory</item>
+    </style>
+</resources>
