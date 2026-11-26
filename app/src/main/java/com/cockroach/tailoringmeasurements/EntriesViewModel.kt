@@ -1,5 +1,6 @@
 package com.cockroach.tailoringmeasurements
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -61,23 +62,28 @@ class EntriesViewModel(uid: String) : ViewModel() {
     }
 
     /**
-     * Saves the shop name, uploading a new photo first when one was picked.
+     * Saves the shop name, converting a newly picked photo to base64 first.
      * Calls onDone only after everything is saved.
      */
-    fun saveShopProfile(shopName: String, photoUri: Uri?, onDone: () -> Unit = {}) {
+    fun saveShopProfile(
+        shopName: String,
+        photoUri: Uri?,
+        context: Context,
+        onDone: () -> Unit = {},
+    ) {
         viewModelScope.launch {
             _uploading.value = true
-            var imageUrl: String? = null
+            var imageBase64: String? = null
             if (photoUri != null) {
-                val up = profileRepo.uploadShopPhoto(photoUri)
-                up.onSuccess { imageUrl = it }
+                val converted = profileRepo.photoUriToBase64(context, photoUri)
+                converted.onSuccess { imageBase64 = it }
                     .onFailure { _error.value = it.message }
-                if (up.isFailure) {
+                if (converted.isFailure) {
                     _uploading.value = false
                     return@launch
                 }
             }
-            val result = profileRepo.saveProfile(shopName, imageUrl)
+            val result = profileRepo.saveProfile(shopName, imageBase64)
             _uploading.value = false
             result.onSuccess { onDone() }.onFailure { _error.value = it.message }
         }
