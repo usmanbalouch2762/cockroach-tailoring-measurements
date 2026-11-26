@@ -103,7 +103,7 @@ val urduStrings = AppStrings(
     changePhoto = "Tasveer badlein",
     save = "Save karein",
     profileSaved = "Dukaan ki profile save ho gayi",
-    uploading = "Tasveer upload ho rahi hai...",
+    uploading = "Tasveer save ho rahi hai...",
 )
 
 val englishStrings = AppStrings(
@@ -150,7 +150,7 @@ val englishStrings = AppStrings(
     changePhoto = "Change Photo",
     save = "Save",
     profileSaved = "Shop profile saved",
-    uploading = "Uploading photo...",
+    uploading = "Saving photo...",
 )
 
 fun stringsFor(lang: AppLanguage): AppStrings =
