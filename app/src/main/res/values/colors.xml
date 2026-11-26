@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="deep_green">#1E3A2F</color>
+    <color name="deep_green_dark">#122019</color>
+    <color name="ivory">#FAF6EF</color>
+    <color name="gold">#C9A227</color>
+    <color name="ink">#1C1C1C</color>
+    <color name="muted_green">#5A6B60</color>
+</resources>
