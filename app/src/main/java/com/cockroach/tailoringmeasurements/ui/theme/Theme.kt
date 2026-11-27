@@ -1,53 +1,36 @@
 package com.cockroach.tailoringmeasurements.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LightColors = lightColorScheme(
-    primary = DeepGreen,
-    onPrimary = Ivory,
-    primaryContainer = SoftGreenBg,
-    onPrimaryContainer = DeepGreen,
+// Paper book theme — ALWAYS light paper, day and night.
+// A paper book is paper; there is no dark version of it.
+private val PaperColors = lightColorScheme(
+    primary = InkBlue,
+    onPrimary = PaperCard,
+    primaryContainer = RuledBlue,
+    onPrimaryContainer = InkBlue,
     secondary = GoldDark,
-    onSecondary = Ivory,
+    onSecondary = PaperCard,
     tertiary = Gold,
-    background = Ivory,
+    background = PaperCream,
     onBackground = Ink,
-    surface = IvoryCard,
+    surface = PaperCard,
     onSurface = Ink,
-    surfaceVariant = SoftGreenBg,
-    onSurfaceVariant = MutedGreen,
-    error = DangerRed,
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Gold,
-    onPrimary = DeepGreenDark,
-    primaryContainer = DeepGreenSurface,
-    onPrimaryContainer = Ivory,
-    secondary = Gold,
-    onSecondary = DeepGreenDark,
-    tertiary = Gold,
-    background = DeepGreenDark,
-    onBackground = Ivory,
-    surface = DeepGreenSurface,
-    onSurface = Ivory,
-    surfaceVariant = DeepGreen,
-    onSurfaceVariant = Ivory,
+    surfaceVariant = PaperCard,
+    onSurfaceVariant = MutedInk,
     error = DangerRed,
 )
 
 @Composable
 fun CockroachTailoringTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    urdu: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = Typography,
+        colorScheme = PaperColors,
+        typography = if (urdu) UrduTypography else Typography,
         content = content,
     )
 }
