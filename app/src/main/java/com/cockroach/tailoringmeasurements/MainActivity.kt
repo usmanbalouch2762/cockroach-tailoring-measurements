@@ -3,10 +3,16 @@ package com.cockroach.tailoringmeasurements
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.view.WindowManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -15,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,11 +47,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,10 +68,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +76,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -73,6 +85,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,18 +96,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -106,20 +129,24 @@ import com.cockroach.tailoringmeasurements.data.base64ToBitmap
 import com.cockroach.tailoringmeasurements.data.Entry
 import com.cockroach.tailoringmeasurements.data.LanguagePrefs
 import com.cockroach.tailoringmeasurements.data.ShopProfile
+import com.cockroach.tailoringmeasurements.data.orderStatusKey
+import com.cockroach.tailoringmeasurements.data.orderStatusKeys
+import com.cockroach.tailoringmeasurements.data.orderStatusLabel
 import com.cockroach.tailoringmeasurements.data.stringsFor
 import com.cockroach.tailoringmeasurements.data.styleDefaultKey
 import com.cockroach.tailoringmeasurements.data.styleOptionKeys
 import com.cockroach.tailoringmeasurements.data.styleOptionLabel
+import com.cockroach.tailoringmeasurements.ui.theme.Brass
+import com.cockroach.tailoringmeasurements.ui.theme.BrassDark
 import com.cockroach.tailoringmeasurements.ui.theme.CockroachTailoringTheme
+import com.cockroach.tailoringmeasurements.ui.theme.Emerald
+import com.cockroach.tailoringmeasurements.ui.theme.EmeraldDeep
 import com.cockroach.tailoringmeasurements.ui.theme.Gold
-import com.cockroach.tailoringmeasurements.ui.theme.Ink
-import com.cockroach.tailoringmeasurements.ui.theme.InkBlue
-import com.cockroach.tailoringmeasurements.ui.theme.MarginRed
-import com.cockroach.tailoringmeasurements.ui.theme.MutedInk
 import com.cockroach.tailoringmeasurements.ui.theme.PaperCard
-import com.cockroach.tailoringmeasurements.ui.theme.PaperCream
-import com.cockroach.tailoringmeasurements.ui.theme.RuledBlue
+import com.cockroach.tailoringmeasurements.ui.theme.PaperWarm
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -138,7 +165,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             var lang by remember { mutableStateOf(LanguagePrefs.load(context)) }
-            CockroachTailoringTheme(urdu = lang == AppLanguage.URDU) {
+            var dark by remember { mutableStateOf(LanguagePrefs.loadDarkMode(context)) }
+            CockroachTailoringTheme(urdu = lang == AppLanguage.URDU, dark = dark) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides
                         if (lang == AppLanguage.URDU) LayoutDirection.Rtl
@@ -151,6 +179,11 @@ class MainActivity : ComponentActivity() {
                             else AppLanguage.URDU
                             LanguagePrefs.save(context, lang)
                         },
+                        dark = dark,
+                        onToggleDark = {
+                            dark = !dark
+                            LanguagePrefs.saveDarkMode(context, dark)
+                        },
                     )
                 }
             }
@@ -159,45 +192,86 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Paper book page background — cream paper, faint blue ruled lines every
- * 32dp, one red margin line near the START edge (right in Urdu RTL,
- * left in English LTR). Every screen sits on this paper.
+ * Naap Nama background — warm paper (#FAF7F0) with a thin brass rule
+ * along the top edge. The old ruled-lines cream book look is gone.
  */
 @Composable
 fun PaperBackground(content: @Composable () -> Unit) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(PaperCream),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val step = 32.dp.toPx()
-            var y = step
-            while (y < size.height) {
-                drawLine(
-                    color = RuledBlue,
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx(),
-                )
-                y += step
-            }
-            val marginX = if (isRtl) size.width - 40.dp.toPx() else 40.dp.toPx()
             drawLine(
-                color = MarginRed,
-                start = Offset(marginX, 0f),
-                end = Offset(marginX, size.height),
-                strokeWidth = 1.5.dp.toPx(),
+                color = Brass,
+                start = Offset(0f, 2.dp.toPx()),
+                end = Offset(size.width, 2.dp.toPx()),
+                strokeWidth = 3.dp.toPx(),
             )
         }
         content()
     }
 }
 
+/**
+ * Needle-and-thread logo mark, drawn — no external asset.
+ * A brass ring, the Urdu letter "ن" (Naap) in the middle, a needle
+ * stroke and a looping thread curve across the ring.
+ */
+@Composable
+fun NaapNamaLogo(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.size(120.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f
+            drawCircle(
+                color = Brass,
+                radius = r - 2.dp.toPx(),
+                style = Stroke(width = 4.dp.toPx()),
+            )
+            val w = size.width
+            val h = size.height
+            // Thread — a loose loop across the lower half of the ring.
+            val thread = Path().apply {
+                moveTo(w * 0.14f, h * 0.74f)
+                quadraticBezierTo(w * 0.42f, h * 0.98f, w * 0.66f, h * 0.78f)
+                quadraticBezierTo(w * 0.82f, h * 0.64f, w * 0.88f, h * 0.52f)
+            }
+            drawPath(thread, color = Brass, style = Stroke(width = 3.dp.toPx()))
+            // Needle — a short diagonal stroke, eye end at the top.
+            drawLine(
+                color = Brass,
+                start = Offset(w * 0.60f, h * 0.26f),
+                end = Offset(w * 0.84f, h * 0.56f),
+                strokeWidth = 4.dp.toPx(),
+            )
+            drawCircle(
+                color = Brass,
+                center = Offset(w * 0.60f, h * 0.26f),
+                radius = 5.dp.toPx(),
+                style = Stroke(width = 3.dp.toPx()),
+            )
+        }
+        Text(
+            text = "ن",
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 46.sp),
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TailoringRoot(lang: AppLanguage, onToggleLanguage: () -> Unit) {
+fun TailoringRoot(
+    lang: AppLanguage,
+    onToggleLanguage: () -> Unit,
+    dark: Boolean,
+    onToggleDark: () -> Unit,
+) {
     val context = LocalContext.current
     val authManager = remember { AuthManager(context.applicationContext) }
     // Generated by the google-services plugin from google-services.json.
@@ -272,9 +346,12 @@ fun TailoringRoot(lang: AppLanguage, onToggleLanguage: () -> Unit) {
                         lang = lang,
                         userEmail = currentUser?.email ?: "",
                         onOpenEntry = { entry -> screen = Screen.Slip(entry) },
+                        onEditEntry = { entry -> screen = Screen.Editor(entry) },
                         onNewEntry = { screen = Screen.Editor(null, vm.nextNumber()) },
                         onOpenProfile = { screen = Screen.Profile },
                         onToggleLanguage = onToggleLanguage,
+                        dark = dark,
+                        onToggleDark = onToggleDark,
                         onSignOut = {
                             authManager.signOut(webClientId)
                             currentUser = null
@@ -349,10 +426,17 @@ fun SignInScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            NaapNamaLogo()
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Cockroach Tailoring Measurements",
+                text = s.appName,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = s.tagline,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -363,7 +447,7 @@ fun SignInScreen(
             Text(
                 text = s.signInBody,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MutedInk,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(32.dp))
             if (signingIn) {
@@ -384,7 +468,7 @@ fun SignInScreen(
             Text(
                 text = s.signInFree,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedInk,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -398,11 +482,15 @@ fun BookListScreen(
     lang: AppLanguage,
     userEmail: String,
     onOpenEntry: (Entry) -> Unit,
+    onEditEntry: (Entry) -> Unit,
     onNewEntry: () -> Unit,
     onOpenProfile: () -> Unit,
     onToggleLanguage: () -> Unit,
+    dark: Boolean,
+    onToggleDark: () -> Unit,
     onSignOut: () -> Unit,
 ) {
+    val context = LocalContext.current
     val entries by vm.entries.collectAsState()
     val profile by vm.profile.collectAsState()
     val error by vm.error.collectAsState()
@@ -414,6 +502,43 @@ fun BookListScreen(
         error?.let {
             snackbarHostState.showSnackbar(it)
             vm.clearError()
+        }
+    }
+
+    // Voice search (ur-PK) — the user's vivo 1901 has NO working voice
+    // recognition, so the mic button is only shown when the phone actually
+    // has a recogniser. It never crashes when recognition is unavailable.
+    val voiceAvailable = remember {
+        try {
+            SpeechRecognizer.isRecognitionAvailable(context)
+        } catch (e: Exception) {
+            false
+        }
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val heard = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!heard.isNullOrBlank()) query = heard
+        }
+    }
+
+    fun startVoiceSearch() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                )
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ur-PK")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, s.voiceSearch)
+            }
+            voiceLauncher.launch(intent)
+        } catch (e: Exception) {
+            Toast.makeText(context, s.voiceUnavailable, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -432,7 +557,7 @@ fun BookListScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.myBook) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = s.shopProfile)
@@ -468,6 +593,19 @@ fun BookListScreen(
                             },
                         )
                         DropdownMenuItem(
+                            text = { Text(s.darkMode) },
+                            leadingIcon = {
+                                Icon(
+                                    if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onToggleDark()
+                            },
+                        )
+                        DropdownMenuItem(
                             text = { Text(s.logout) },
                             onClick = {
                                 menuOpen = false
@@ -481,8 +619,8 @@ fun BookListScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onNewEntry,
-                containerColor = InkBlue,
-                contentColor = PaperCard,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
                 Icon(Icons.Filled.Add, contentDescription = s.newEntry)
             }
@@ -502,22 +640,32 @@ fun BookListScreen(
                 onClick = onOpenProfile,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TextField(
-                value = query,
-                onValueChange = { query = it },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(s.searchHint) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = InkBlue,
-                    unfocusedIndicatorColor = RuledBlue,
-                    cursorColor = InkBlue,
-                ),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(s.searchHint) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                        unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                    ),
+                )
+                if (voiceAvailable) {
+                    IconButton(onClick = { startVoiceSearch() }) {
+                        Icon(Icons.Filled.Mic, contentDescription = s.voiceSearch)
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
             if (filtered.isEmpty()) {
                 Box(
@@ -527,13 +675,18 @@ fun BookListScreen(
                     Text(
                         text = if (query.isBlank()) s.emptyBook else s.emptySearch,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MutedInk,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(filtered, key = { it.id }) { entry ->
-                        EntryCard(entry = entry, s = s, onClick = { onOpenEntry(entry) })
+                        EntryCard(
+                            entry = entry,
+                            s = s,
+                            onClick = { onOpenEntry(entry) },
+                            onEdit = { onEditEntry(entry) },
+                        )
                     }
                 }
             }
@@ -553,7 +706,7 @@ fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick:
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = PaperCard,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
@@ -591,24 +744,48 @@ fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick:
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (shopName.isNotBlank()) shopName else "Cockroach Tailoring Measurements",
+                    text = if (shopName.isNotBlank()) shopName else "Naap Nama",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Ink,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (shopName.isNotBlank()) "Cockroach Tailoring Measurements" else s.addShopHint,
+                    text = if (shopName.isNotBlank()) "Naap Nama" else s.addShopHint,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MutedInk,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
     }
 }
 
+/** Order-status badge — زیرِ سلائی / تیار ہے / حوالے کر دیا. */
 @Composable
-fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit) {
+fun StatusBadge(status: String, s: AppStrings) {
+    val key = orderStatusKey(status)
+    val (bg, fg) = when (key) {
+        "ready" -> Brass to EmeraldDeep
+        "delivered" -> Emerald to PaperWarm
+        else -> MaterialTheme.colorScheme.surfaceVariant to
+            MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = RoundedCornerShape(50),
+    ) {
+        Text(
+            text = orderStatusLabel(s, key),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit, onEdit: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -618,36 +795,45 @@ fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit) {
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "${s.fNumber} ${entry.numberShumar} — ${entry.name.ifBlank { "—" }}",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val preview = buildString {
-                if (entry.lambai.isNotBlank()) append("${s.fLambai} ${entry.lambai}  ")
-                if (entry.chati.isNotBlank()) append("${s.fChati} ${entry.chati}  ")
-                if (entry.kamer.isNotBlank()) append("${s.fKamer} ${entry.kamer}")
-            }.trim()
-            if (preview.isNotBlank()) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkBlue,
+                    text = "${s.fNumber} ${entry.numberShumar} — ${entry.name.ifBlank { "—" }}",
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val preview = buildString {
+                    if (entry.lambai.isNotBlank()) append("${s.fLambai} ${entry.lambai}  ")
+                    if (entry.chati.isNotBlank()) append("${s.fChati} ${entry.chati}  ")
+                    if (entry.kamer.isNotBlank()) append("${s.fKamer} ${entry.kamer}")
+                }.trim()
+                if (preview.isNotBlank()) {
+                    Text(
+                        text = preview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = formatDate(entry.updatedAt),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Text(
-                text = formatDate(entry.updatedAt),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MutedInk,
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                StatusBadge(status = entry.orderStatus, s = s)
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = s.edit)
+                }
+            }
         }
     }
 }
@@ -697,8 +883,39 @@ fun EntryEditorScreen(
         mutableStateOf(entry?.daman?.ifBlank { null } ?: styleDefaultKey("daman"))
     }
     var otherDetails by remember(entry?.id) { mutableStateOf(entry?.otherDetails ?: "") }
+    var orderStatus by remember(entry?.id) {
+        mutableStateOf(orderStatusKey(entry?.orderStatus ?: ""))
+    }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val saving by vm.saving.collectAsState()
+
+    // Custom tailor numpad — one FocusRequester per measurement field so
+    // the numpad's Next key walks لمبائی → بازو → تیرا … → پائنچہ.
+    val measureFocus = remember { List(10) { FocusRequester() } }
+    var activeMeasure by remember { mutableStateOf<Int?>(null) }
+    val focusManager = LocalFocusManager.current
+    val measureGetters: List<() -> String> = listOf(
+        { lambai }, { tera }, { bazo }, { chati }, { kamer },
+        { hip }, { gala }, { ghehra }, { shalwar }, { poncha },
+    )
+    val measureSetters: List<(String) -> Unit> = listOf(
+        { lambai = it }, { tera = it }, { bazo = it }, { chati = it }, { kamer = it },
+        { hip = it }, { gala = it }, { ghehra = it }, { shalwar = it }, { poncha = it },
+    )
+
+    fun numpadKey(index: Int, key: String) {
+        val cur = measureGetters[index]()
+        measureSetters[index](if (key == "⌫") cur.dropLast(1) else cur + key)
+    }
+
+    fun numpadNext(index: Int) {
+        if (index < 9) {
+            measureFocus[index + 1].requestFocus()
+        } else {
+            activeMeasure = null
+            focusManager.clearFocus()
+        }
+    }
 
     fun isEmpty(): Boolean {
         return name.isBlank() && phone.isBlank() && lambai.isBlank() && tera.isBlank() &&
@@ -732,11 +949,36 @@ fun EntryEditorScreen(
             collarStyle = collarStyle,
             daman = daman,
             otherDetails = otherDetails.trim(),
+            orderStatus = orderStatus,
         )
         vm.saveEntry(toSave) { onBack() }
     }
 
     BackHandler { saveAndClose() }
+
+    /** One measurement row wired to the tailor numpad (focus + Next key). */
+    @Composable
+    fun MeasureField(index: Int, label: String, value: String, onValueChange: (String) -> Unit) {
+        MeasurementField(
+            label = label,
+            value = value,
+            onValueChange = onValueChange,
+            hint = s.measureHint,
+            onAppendFraction = { onValueChange(value + it) },
+            focusRequester = measureFocus[index],
+            onFocusChanged = { focused -> if (focused) activeMeasure = index },
+            numpad = if (activeMeasure == index) {
+                {
+                    TailorNumpad(
+                        nextLabel = s.next,
+                        onKey = { key -> numpadKey(index, key) },
+                        onNext = { numpadNext(index) },
+                        onDone = { activeMeasure = null; focusManager.clearFocus() },
+                    )
+                }
+            } else null,
+        )
+    }
 
     PaperBackground {
     Scaffold(
@@ -744,7 +986,7 @@ fun EntryEditorScreen(
         topBar = {
             TopAppBar(
                 title = { Text(if (entry == null) s.newEntry else s.editEntry) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = { saveAndClose() }) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
@@ -784,98 +1026,65 @@ fun EntryEditorScreen(
                 onValueChange = { phone = it },
                 keyboardType = KeyboardType.Phone,
             )
-            MeasurementField(
-                label = s.fLambai, value = lambai,
-                onValueChange = { lambai = it }, hint = s.measureHint,
-                onAppendFraction = { lambai += it },
-            )
-            MeasurementField(
-                label = s.fTera, value = tera,
-                onValueChange = { tera = it }, hint = s.measureHint,
-                onAppendFraction = { tera += it },
-            )
-            MeasurementField(
-                label = s.fBazo, value = bazo,
-                onValueChange = { bazo = it }, hint = s.measureHint,
-                onAppendFraction = { bazo += it },
-            )
-            MeasurementField(
-                label = s.fChati, value = chati,
-                onValueChange = { chati = it }, hint = s.measureHint,
-                onAppendFraction = { chati += it },
-            )
-            MeasurementField(
-                label = s.fKamer, value = kamer,
-                onValueChange = { kamer = it }, hint = s.measureHint,
-                onAppendFraction = { kamer += it },
-            )
-            MeasurementField(
-                label = s.fHip, value = hip,
-                onValueChange = { hip = it }, hint = s.measureHint,
-                onAppendFraction = { hip += it },
-            )
-            MeasurementField(
-                label = s.fGala, value = gala,
-                onValueChange = { gala = it }, hint = s.measureHint,
-                onAppendFraction = { gala += it },
-            )
-            MeasurementField(
-                label = s.fGhehra, value = ghehra,
-                onValueChange = { ghehra = it }, hint = s.measureHint,
-                onAppendFraction = { ghehra += it },
-            )
-            MeasurementField(
-                label = s.fShalwar, value = shalwar,
-                onValueChange = { shalwar = it }, hint = s.measureHint,
-                onAppendFraction = { shalwar += it },
-            )
-            MeasurementField(
-                label = s.fPoncha, value = poncha,
-                onValueChange = { poncha = it }, hint = s.measureHint,
-                onAppendFraction = { poncha += it },
-            )
-            // Style choices — after Poncha, before Other Details.
+            MeasureField(0, s.fLambai, lambai) { lambai = it }
+            MeasureField(1, s.fTera, tera) { tera = it }
+            MeasureField(2, s.fBazo, bazo) { bazo = it }
+            MeasureField(3, s.fChati, chati) { chati = it }
+            MeasureField(4, s.fKamer, kamer) { kamer = it }
+            MeasureField(5, s.fHip, hip) { hip = it }
+            MeasureField(6, s.fGala, gala) { gala = it }
+            MeasureField(7, s.fGhehra, ghehra) { ghehra = it }
+            MeasureField(8, s.fShalwar, shalwar) { shalwar = it }
+            MeasureField(9, s.fPoncha, poncha) { poncha = it }
+            // Style choices — segmented pills, after Poncha, before Other Details.
             Text(
                 text = s.styleTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Ink,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
             )
-            StyleDropdown(
+            SegmentedPills(
                 label = s.fFrontPocket,
-                field = "frontPocket",
-                value = frontPocket,
-                onValueChange = { frontPocket = it },
-                s = s,
+                options = styleOptionKeys("frontPocket")
+                    .map { it to styleOptionLabel(s, "frontPocket", it) },
+                selected = frontPocket,
+                onSelect = { frontPocket = it },
             )
-            StyleDropdown(
+            SegmentedPills(
                 label = s.fSidePocket,
-                field = "sidePocket",
-                value = sidePocket,
-                onValueChange = { sidePocket = it },
-                s = s,
+                options = styleOptionKeys("sidePocket")
+                    .map { it to styleOptionLabel(s, "sidePocket", it) },
+                selected = sidePocket,
+                onSelect = { sidePocket = it },
             )
-            StyleDropdown(
+            SegmentedPills(
                 label = s.fShalwarPocket,
-                field = "shalwarPocket",
-                value = shalwarPocket,
-                onValueChange = { shalwarPocket = it },
-                s = s,
+                options = styleOptionKeys("shalwarPocket")
+                    .map { it to styleOptionLabel(s, "shalwarPocket", it) },
+                selected = shalwarPocket,
+                onSelect = { shalwarPocket = it },
             )
-            StyleDropdown(
+            SegmentedPills(
                 label = s.fCollarStyle,
-                field = "collarStyle",
-                value = collarStyle,
-                onValueChange = { collarStyle = it },
-                s = s,
+                options = styleOptionKeys("collarStyle")
+                    .map { it to styleOptionLabel(s, "collarStyle", it) },
+                selected = collarStyle,
+                onSelect = { collarStyle = it },
             )
-            StyleDropdown(
+            SegmentedPills(
                 label = s.fDaman,
-                field = "daman",
-                value = daman,
-                onValueChange = { daman = it },
-                s = s,
+                options = styleOptionKeys("daman")
+                    .map { it to styleOptionLabel(s, "daman", it) },
+                selected = daman,
+                onSelect = { daman = it },
+            )
+            // Order status — زیرِ سلائی / تیار ہے / حوالے کر دیا.
+            SegmentedPills(
+                label = s.statusTitle,
+                options = orderStatusKeys().map { it to orderStatusLabel(s, it) },
+                selected = orderStatus,
+                onSelect = { orderStatus = it },
             )
             TextField(
                 value = otherDetails,
@@ -885,21 +1094,21 @@ fun EntryEditorScreen(
                 placeholder = { Text(s.otherHint) },
                 minLines = 2,
                 maxLines = 4,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.primary),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = InkBlue,
-                    unfocusedIndicatorColor = RuledBlue,
-                    cursorColor = InkBlue,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary,
                 ),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = s.saveHint,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedInk,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -938,6 +1147,11 @@ fun MeasurementField(
     hint: String? = null,
     /** When set, ¼ ½ ¾ buttons appear above the field; tapping one appends it. */
     onAppendFraction: ((String) -> Unit)? = null,
+    /** When set, the field joins the tailor numpad (focus tracking + Next key). */
+    focusRequester: FocusRequester? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
+    /** The tailor numpad, shown under this field while it is focused. */
+    numpad: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier = Modifier.padding(bottom = 10.dp)) {
         if (onAppendFraction != null) {
@@ -961,79 +1175,140 @@ fun MeasurementField(
         TextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { onFocusChanged?.invoke(it.isFocused) },
             label = { Text(label) },
             placeholder = hint?.let { { Text(it) } },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.primary),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
                 disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = InkBlue,
-                unfocusedIndicatorColor = RuledBlue,
-                cursorColor = InkBlue,
+                focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                cursorColor = MaterialTheme.colorScheme.primary,
             ),
         )
+        if (numpad != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            numpad()
+        }
     }
 }
 
 /**
- * One style choice — a dropdown with the Urdu/English option labels.
- * Stores the short option key ("yes", "single", "collar", ...) in Firestore.
+ * Custom tailor numpad for the measurement fields — big keys for
+ * 1–9, 0, decimal point, the ¼ ½ ¾ fractions, backspace, a Next key
+ * that walks to the next measurement, and a Done key that hides it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StyleDropdown(
-    label: String,
-    field: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    s: AppStrings,
+fun TailorNumpad(
+    nextLabel: String,
+    onKey: (String) -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val options = styleOptionKeys(field)
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp),
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        TextField(
-            value = styleOptionLabel(s, field, value),
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = InkBlue,
-                unfocusedIndicatorColor = RuledBlue,
-                cursorColor = InkBlue,
-            ),
+        Column(modifier = Modifier.padding(8.dp)) {
+            val rows = listOf(
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
+                listOf("¼", "0", "½"),
+                listOf("¾", ".", "⌫"),
+            )
+            for (row in rows) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (key in row) {
+                        OutlinedButton(
+                            onClick = { onKey(key) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                        ) {
+                            Text(key, style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onNext,
+                    modifier = Modifier
+                        .weight(2f)
+                        .height(52.dp),
+                ) {
+                    Text("$nextLabel ›", style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp),
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One choice as segmented pills — the selected pill is emerald,
+ * the rest are brass-outlined. Used for the 5 style choices and
+ * the order status. No dropdowns anywhere in the register.
+ */
+@Composable
+fun SegmentedPills(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    Column(modifier = Modifier.padding(bottom = 12.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 6.dp),
         ) {
-            for (key in options) {
-                DropdownMenuItem(
-                    text = { Text(styleOptionLabel(s, field, key)) },
-                    onClick = {
-                        onValueChange(key)
-                        expanded = false
-                    },
-                )
+            for ((key, text) in options) {
+                val isSelected = key == selected
+                Surface(
+                    onClick = { onSelect(key) },
+                    shape = RoundedCornerShape(50),
+                    color = if (isSelected) Emerald
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isSelected) PaperWarm
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    border = if (isSelected) null
+                        else BorderStroke(1.dp, Brass),
+                ) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
             }
         }
     }
@@ -1049,6 +1324,8 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var shopName by remember(profile.shopName) { mutableStateOf(profile.shopName) }
+    var tailorName by remember(profile.tailorName) { mutableStateOf(profile.tailorName) }
+    var shopPhone by remember(profile.shopPhone) { mutableStateOf(profile.shopPhone) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
 
     val pickImageLauncher = rememberLauncherForActivityResult(
@@ -1073,7 +1350,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(s.shopProfile) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
@@ -1134,7 +1411,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
                     Icon(
                         Icons.Filled.Store,
                         contentDescription = null,
-                        tint = MutedInk,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(64.dp),
                     )
                 }
@@ -1156,25 +1433,68 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
                 label = { Text(s.shopName) },
                 placeholder = { Text(s.shopNameHint) },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.titleLarge.copy(color = InkBlue),
+                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.primary),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     disabledContainerColor = Color.Transparent,
-                    focusedIndicatorColor = InkBlue,
-                    unfocusedIndicatorColor = RuledBlue,
-                    cursorColor = InkBlue,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            TextField(
+                value = tailorName,
+                onValueChange = { tailorName = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(s.tailorName) },
+                placeholder = { Text(s.tailorNameHint) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.primary),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            TextField(
+                value = shopPhone,
+                onValueChange = { shopPhone = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(s.shopPhone) },
+                placeholder = { Text(s.shopPhoneHint) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.primary),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
+                    cursorColor = MaterialTheme.colorScheme.primary,
                 ),
             )
             Spacer(modifier = Modifier.height(20.dp))
             if (uploading) {
                 CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = s.uploading, color = MutedInk)
+                Text(text = s.uploading, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Button(
                     onClick = {
-                        vm.saveShopProfile(shopName.trim(), pickedUri, context) { onBack() }
+                        vm.saveShopProfile(
+                            shopName.trim(),
+                            tailorName.trim(),
+                            shopPhone.trim(),
+                            pickedUri,
+                            context,
+                        ) { onBack() }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1185,7 +1505,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
             Text(
                 text = s.profileSaved,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedInk,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1212,6 +1532,18 @@ fun SlipScreen(
     val context = LocalContext.current
     val profile by vm.profile.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
+    // Cutting Master Mode — big type + the screen stays awake while
+    // the tailor cuts from the slip.
+    var cuttingMode by remember { mutableStateOf(false) }
+    val activity = context as? Activity
+    DisposableEffect(cuttingMode) {
+        if (cuttingMode) {
+            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     // Strong reference to the print WebView — without it the WebView can be
     // garbage-collected before the page finishes loading and nothing prints.
     val printWebView = remember { mutableStateOf<WebView?>(null) }
@@ -1225,6 +1557,63 @@ fun SlipScreen(
         context.startActivity(Intent.createChooser(intent, s.slipShare))
     }
 
+    /** Renders the slip to a PNG and shares it as an image (WhatsApp etc.). */
+    fun shareSlipImage() {
+        try {
+            val bitmap = renderSlipBitmap(context, s, profile, entry)
+            val file = File(context.cacheDir, "naap-nama-slip-${entry.numberShumar}.png")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, s.shareSlipImage))
+        } catch (e: Exception) {
+            // Image render/share failed — fall back to the plain-text slip.
+            shareSlip()
+        }
+    }
+
+    /** "Suit is ready" WhatsApp message for تیار ہے entries. */
+    fun sendReadyMessage() {
+        val shop = profile.shopName.ifBlank { "Naap Nama" }
+        val text = if (lang == AppLanguage.URDU) {
+            "السلام علیکم ${entry.name}، آپ کا سوٹ تیار ہے۔ $shop سے آ کر لے لیں۔ شکریہ!"
+        } else {
+            "Hello ${entry.name}, your suit is ready! Please collect it from $shop. Thank you!"
+        }
+        val phone = entry.phone.filter { it.isDigit() }
+        try {
+            if (phone.isNotBlank()) {
+                val uri = Uri.parse(
+                    "https://wa.me/$phone?text=${Uri.encode(text)}"
+                )
+                val intent = Intent(Intent.ACTION_VIEW, uri)
+                context.startActivity(intent)
+            } else {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                context.startActivity(Intent.createChooser(intent, s.readyWhatsApp))
+            }
+        } catch (e: Exception) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            context.startActivity(Intent.createChooser(intent, s.readyWhatsApp))
+        }
+    }
+
     fun printSlip() {
         val webView = WebView(context)
         printWebView.value = webView
@@ -1232,7 +1621,7 @@ fun SlipScreen(
             override fun onPageFinished(view: WebView, url: String) {
                 val printManager =
                     context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                val jobName = "Cockroach Slip ${entry.numberShumar}"
+                val jobName = "Naap Nama Slip ${entry.numberShumar}"
                 printManager.print(
                     jobName,
                     view.createPrintDocumentAdapter(),
@@ -1258,13 +1647,20 @@ fun SlipScreen(
         topBar = {
             TopAppBar(
                 title = { Text(s.slipTitle) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
                     }
                 },
                 actions = {
+                    IconButton(onClick = { cuttingMode = !cuttingMode }) {
+                        Icon(
+                            Icons.Filled.ContentCut,
+                            contentDescription = s.cuttingMode,
+                            tint = if (cuttingMode) Brass else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = s.deleteButton)
                     }
@@ -1279,9 +1675,16 @@ fun SlipScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // Cutting Master Mode — everything on the slip gets much bigger.
+            val nameStyle = if (cuttingMode) MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp)
+                else MaterialTheme.typography.headlineSmall
+            val labelStyle = if (cuttingMode) MaterialTheme.typography.titleMedium
+                else MaterialTheme.typography.bodyMedium
+            val valueStyle = if (cuttingMode) MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp)
+                else MaterialTheme.typography.titleMedium
             // Shop header — logo + shop name, like the top of a paper slip.
             Card(
-                colors = CardDefaults.cardColors(containerColor = PaperCard),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1309,14 +1712,28 @@ fun SlipScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (profile.shopName.isNotBlank()) profile.shopName
-                                else "Cockroach Tailoring Measurements",
+                                else "Naap Nama",
                             style = MaterialTheme.typography.titleLarge,
-                            color = Ink,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        if (profile.tailorName.isNotBlank()) {
+                            Text(
+                                text = profile.tailorName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (profile.shopPhone.isNotBlank()) {
+                            Text(
+                                text = profile.shopPhone,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Text(
                             text = "${s.fNumber} ${entry.numberShumar}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = InkBlue,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -1325,16 +1742,18 @@ fun SlipScreen(
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = entry.name.ifBlank { "—" },
-                style = MaterialTheme.typography.headlineSmall,
-                color = Ink,
+                style = nameStyle,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             if (entry.phone.isNotBlank()) {
                 Text(
                     text = entry.phone,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MutedInk,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            StatusBadge(status = entry.orderStatus, s = s)
             Spacer(modifier = Modifier.height(12.dp))
             // Measurements — two per row, label small, value blue ink.
             val measures = listOf(
@@ -1359,13 +1778,13 @@ fun SlipScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MutedInk,
+                                style = labelStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
                                 text = value.ifBlank { "—" },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = InkBlue,
+                                style = valueStyle,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -1378,7 +1797,7 @@ fun SlipScreen(
                 text = s.styleTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Ink,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             val styles = listOf(
                 s.fFrontPocket to styleOptionLabel(s, "frontPocket", entry.frontPocket),
@@ -1394,11 +1813,11 @@ fun SlipScreen(
                         .padding(vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MutedInk)
+                    Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = value,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = InkBlue,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -1409,12 +1828,12 @@ fun SlipScreen(
                     text = s.fOther,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Ink,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = entry.otherDetails,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = InkBlue,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             Spacer(modifier = Modifier.height(20.dp))
@@ -1439,6 +1858,30 @@ fun SlipScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(s.slipPrint, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { shareSlipImage() },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Image, contentDescription = null)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(s.shareSlipImage, style = MaterialTheme.typography.labelLarge)
+                }
+                if (orderStatusKey(entry.orderStatus) == "ready") {
+                    Button(
+                        onClick = { sendReadyMessage() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(s.readyWhatsApp, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -1472,10 +1915,11 @@ fun SlipScreen(
 /** Plain-text slip for sharing (WhatsApp etc.) — same layout as the web version. */
 fun buildSlipText(s: AppStrings, shopName: String, entry: Entry): String {
     val lines = mutableListOf<String>()
-    lines += if (shopName.isNotBlank()) shopName else "Cockroach Tailoring Measurements"
+    lines += if (shopName.isNotBlank()) shopName else "Naap Nama"
     lines += "${s.fNumber}: ${entry.numberShumar}"
     lines += "${s.fName}: ${entry.name}"
     if (entry.phone.isNotBlank()) lines += "${s.fPhone}: ${entry.phone}"
+    lines += "${s.statusTitle}: ${orderStatusLabel(s, entry.orderStatus)}"
     val measures = listOf(
         s.fLambai to entry.lambai,
         s.fTera to entry.tera,
@@ -1534,17 +1978,127 @@ fun buildSlipHtml(s: AppStrings, profile: ShopProfile, entry: Entry, rtl: Boolea
         "<img src=\"data:image/jpeg;base64,${profile.shopImageBase64}\" style=\"width:64px;height:64px;object-fit:cover;\"/>"
     else ""
     val shopName = if (profile.shopName.isNotBlank()) profile.shopName
-        else "Cockroach Tailoring Measurements"
+        else "Naap Nama"
     val dir = if (rtl) "rtl" else "ltr"
+    val tailorLine = buildString {
+        if (profile.tailorName.isNotBlank()) append(escapeHtml(profile.tailorName))
+        if (profile.shopPhone.isNotBlank()) {
+            if (isNotEmpty()) append(" — ")
+            append(escapeHtml(profile.shopPhone))
+        }
+    }
     return """<html><head><meta charset="utf-8">
-<style>body{font-family:sans-serif;color:#211f19;margin:16px}h1{color:#134e39;font-size:22px;margin:4px 0}h2{color:#211f19;font-size:20px;margin:8px 0 2px}.head{border-bottom:2px solid #134e39;padding-bottom:8px;margin-bottom:12px}.serial{color:#1e3a9e;font-weight:bold}table{width:100%;border-collapse:collapse;margin:8px 0}td{border:1px solid #d4cdbc;padding:6px 8px}td:first-child{color:#655f54}.notes{border-top:1px solid #d4cdbc;padding-top:8px;white-space:pre-wrap}.phone{direction:ltr;text-align:right;color:#655f54}</style>
-</head><body dir="$dir"><div class="head">$logo<h1>${escapeHtml(shopName)}</h1></div>
-<h2>${escapeHtml(entry.name.ifBlank { "—" })}</h2><div class="serial">${escapeHtml(s.fNumber)} ${entry.numberShumar}</div>
+<style>body{font-family:sans-serif;color:#1e2a24;margin:16px}h1{color:#0e3b2e;font-size:22px;margin:4px 0}h2{color:#1e2a24;font-size:20px;margin:8px 0 2px}.head{border-bottom:2px solid #c59b27;padding-bottom:8px;margin-bottom:12px}.serial{color:#0e3b2e;font-weight:bold}.status{color:#9a7b1a;font-weight:bold}table{width:100%;border-collapse:collapse;margin:8px 0}td{border:1px solid #e5dcc8;padding:6px 8px}td:first-child{color:#5a6b60}.notes{border-top:1px solid #e5dcc8;padding-top:8px;white-space:pre-wrap}.phone{direction:ltr;text-align:right;color:#5a6b60}</style>
+</head><body dir="$dir"><div class="head">$logo<h1>${escapeHtml(shopName)}</h1>${if (tailorLine.isNotEmpty()) "<div>$tailorLine</div>" else ""}</div>
+<h2>${escapeHtml(entry.name.ifBlank { "—" })}</h2><div class="serial">${escapeHtml(s.fNumber)} ${entry.numberShumar}</div><div class="status">${escapeHtml(s.statusTitle)}: ${escapeHtml(orderStatusLabel(s, entry.orderStatus))}</div>
 ${if (entry.phone.isNotBlank()) "<div class=\"phone\">${escapeHtml(entry.phone)}</div>" else ""}
 <table>$measureRows</table>
 <h3>${escapeHtml(s.styleTitle)}</h3><table>$styleRows</table>
 <div class="notes"><b>${escapeHtml(s.fOther)}</b><br/>${escapeHtml(entry.otherDetails.ifBlank { "—" })}</div>
 </body></html>"""
+}
+
+/**
+ * Renders the slip to a Bitmap (emerald + brass on warm paper) so it can
+ * be shared as a PNG image. Drawn with android.graphics.Canvas — no
+ * Compose capture needed, so it works from anywhere in the app.
+ */
+fun renderSlipBitmap(
+    context: Context,
+    s: AppStrings,
+    profile: ShopProfile,
+    entry: Entry,
+): Bitmap {
+    val width = 1080
+    val nastaliq = try {
+        ResourcesCompat.getFont(context, R.font.noto_nastaliq_urdu)
+    } catch (e: Exception) {
+        null
+    }
+    val paper = android.graphics.Color.parseColor("#FAF7F0")
+    val emerald = android.graphics.Color.parseColor("#0E3B2E")
+    val brass = android.graphics.Color.parseColor("#C59B27")
+    val ink = android.graphics.Color.parseColor("#1E2A24")
+    val muted = android.graphics.Color.parseColor("#5A6B60")
+
+    fun paint(size: Float, color: Int, bold: Boolean = false): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size
+            this.color = color
+            typeface = when {
+                nastaliq != null && bold -> Typeface.create(nastaliq, Typeface.BOLD)
+                nastaliq != null -> nastaliq
+                bold -> Typeface.DEFAULT_BOLD
+                else -> Typeface.DEFAULT
+            }
+            textAlign = Paint.Align.CENTER
+        }
+
+    val titlePaint = paint(72f, emerald, bold = true)
+    val namePaint = paint(64f, ink, bold = true)
+    val rowPaint = paint(52f, ink)
+    val smallPaint = paint(44f, muted)
+    val statusPaint = paint(52f, brass, bold = true)
+
+    val lines = mutableListOf<Pair<String, Paint>>()
+    val shopName = if (profile.shopName.isNotBlank()) profile.shopName else "Naap Nama"
+    lines += shopName to titlePaint
+    if (profile.tailorName.isNotBlank()) lines += profile.tailorName to smallPaint
+    if (profile.shopPhone.isNotBlank()) lines += profile.shopPhone to smallPaint
+    lines += "✦" to statusPaint
+    lines += "${entry.name.ifBlank { "—" }}" to namePaint
+    lines += "${s.fNumber} ${entry.numberShumar}" to rowPaint
+    lines += "${s.statusTitle}: ${orderStatusLabel(s, entry.orderStatus)}" to statusPaint
+    if (entry.phone.isNotBlank()) lines += entry.phone to smallPaint
+    val measures = listOf(
+        s.fLambai to entry.lambai,
+        s.fTera to entry.tera,
+        s.fBazo to entry.bazo,
+        s.fChati to entry.chati,
+        s.fKamer to entry.kamer,
+        s.fHip to entry.hip,
+        s.fGala to entry.gala,
+        s.fGhehra to entry.ghehra,
+        s.fShalwar to entry.shalwar,
+        s.fPoncha to entry.poncha,
+    )
+    for ((label, value) in measures) lines += "$label: ${value.ifBlank { "—" }}" to rowPaint
+    lines += "${s.fFrontPocket}: ${styleOptionLabel(s, "frontPocket", entry.frontPocket)}" to rowPaint
+    lines += "${s.fSidePocket}: ${styleOptionLabel(s, "sidePocket", entry.sidePocket)}" to rowPaint
+    lines += "${s.fShalwarPocket}: ${styleOptionLabel(s, "shalwarPocket", entry.shalwarPocket)}" to rowPaint
+    lines += "${s.fCollarStyle}: ${styleOptionLabel(s, "collarStyle", entry.collarStyle)}" to rowPaint
+    lines += "${s.fDaman}: ${styleOptionLabel(s, "daman", entry.daman)}" to rowPaint
+    if (entry.otherDetails.isNotBlank()) lines += entry.otherDetails to rowPaint
+    lines += "ناپ نامہ — ${s.tagline}" to smallPaint
+
+    // Nastaliq is tall: generous line spacing so lines never overlap.
+    val lineHeight = 118f
+    val topPad = 110f
+    val bottomPad = 110f
+    val height = (topPad + bottomPad + lines.size * lineHeight).toInt()
+
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(paper)
+    // Emerald frame + brass inner rule.
+    val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = emerald
+        style = Paint.Style.STROKE
+        strokeWidth = 10f
+    }
+    canvas.drawRect(28f, 28f, width - 28f, height - 28f, framePaint)
+    val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = brass
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    canvas.drawRect(48f, 48f, width - 48f, height - 48f, rulePaint)
+    var y = topPad + 40f
+    for ((text, p) in lines) {
+        canvas.drawText(text, width / 2f, y, p)
+        y += lineHeight
+    }
+    return bitmap
 }
 
 private fun formatDate(millis: Long): String {
