@@ -13,8 +13,8 @@ android {
         applicationId = "com.cockroach.tailoringmeasurements"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.16"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -33,6 +33,8 @@ android {
             storePassword = "cockroach"
             keyAlias = "cockroach-debug"
             keyPassword = "cockroach"
+            v1SigningEnabled = true
+            v2SigningEnabled = true
         }
     }
 
