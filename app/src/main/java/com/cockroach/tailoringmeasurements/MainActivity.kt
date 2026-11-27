@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,14 +52,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,13 +73,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -90,7 +98,13 @@ import com.cockroach.tailoringmeasurements.data.LanguagePrefs
 import com.cockroach.tailoringmeasurements.data.stringsFor
 import com.cockroach.tailoringmeasurements.ui.theme.CockroachTailoringTheme
 import com.cockroach.tailoringmeasurements.ui.theme.Gold
-import com.cockroach.tailoringmeasurements.ui.theme.MutedGreen
+import com.cockroach.tailoringmeasurements.ui.theme.Ink
+import com.cockroach.tailoringmeasurements.ui.theme.InkBlue
+import com.cockroach.tailoringmeasurements.ui.theme.MarginRed
+import com.cockroach.tailoringmeasurements.ui.theme.MutedInk
+import com.cockroach.tailoringmeasurements.ui.theme.PaperCard
+import com.cockroach.tailoringmeasurements.ui.theme.PaperCream
+import com.cockroach.tailoringmeasurements.ui.theme.RuledBlue
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -107,23 +121,74 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            CockroachTailoringTheme {
-                TailoringRoot()
+            val context = LocalContext.current
+            var lang by remember { mutableStateOf(LanguagePrefs.load(context)) }
+            CockroachTailoringTheme(urdu = lang == AppLanguage.URDU) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides
+                        if (lang == AppLanguage.URDU) LayoutDirection.Rtl
+                        else LayoutDirection.Ltr
+                ) {
+                    TailoringRoot(
+                        lang = lang,
+                        onToggleLanguage = {
+                            lang = if (lang == AppLanguage.URDU) AppLanguage.ENGLISH
+                            else AppLanguage.URDU
+                            LanguagePrefs.save(context, lang)
+                        },
+                    )
+                }
             }
         }
     }
 }
 
+/**
+ * Paper book page background — cream paper, faint blue ruled lines every
+ * 32dp, one red margin line near the START edge (right in Urdu RTL,
+ * left in English LTR). Every screen sits on this paper.
+ */
+@Composable
+fun PaperBackground(content: @Composable () -> Unit) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PaperCream),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val step = 32.dp.toPx()
+            var y = step
+            while (y < size.height) {
+                drawLine(
+                    color = RuledBlue,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                y += step
+            }
+            val marginX = if (isRtl) size.width - 40.dp.toPx() else 40.dp.toPx()
+            drawLine(
+                color = MarginRed,
+                start = Offset(marginX, 0f),
+                end = Offset(marginX, size.height),
+                strokeWidth = 1.5.dp.toPx(),
+            )
+        }
+        content()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TailoringRoot() {
+fun TailoringRoot(lang: AppLanguage, onToggleLanguage: () -> Unit) {
     val context = LocalContext.current
     val authManager = remember { AuthManager(context.applicationContext) }
     // Generated by the google-services plugin from google-services.json.
     val webClientId = stringResource(R.string.default_web_client_id)
     val scope = rememberCoroutineScope()
 
-    var lang by remember { mutableStateOf(LanguagePrefs.load(context)) }
     val s = stringsFor(lang)
     var currentUser by remember { mutableStateOf(authManager.currentUser) }
     var screen by remember {
@@ -170,11 +235,6 @@ fun TailoringRoot() {
         }
     }
 
-    fun toggleLanguage() {
-        lang = if (lang == AppLanguage.URDU) AppLanguage.ENGLISH else AppLanguage.URDU
-        LanguagePrefs.save(context, lang)
-    }
-
     when (val sc = screen) {
         is Screen.SignIn -> SignInScreen(
             s = s,
@@ -199,7 +259,7 @@ fun TailoringRoot() {
                         onOpenEntry = { entry -> screen = Screen.Editor(entry) },
                         onNewEntry = { screen = Screen.Editor(null, vm.nextNumber()) },
                         onOpenProfile = { screen = Screen.Profile },
-                        onToggleLanguage = { toggleLanguage() },
+                        onToggleLanguage = onToggleLanguage,
                         onSignOut = {
                             authManager.signOut(webClientId)
                             currentUser = null
@@ -249,50 +309,52 @@ fun SignInScreen(
     error: String?,
     onSignInClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "Cockroach Tailoring Measurements",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = s.signInSubtitle,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = s.signInBody,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MutedGreen,
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        if (signingIn) {
-            CircularProgressIndicator()
-        } else {
-            Button(
-                onClick = onSignInClick,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(s.signInButton, style = MaterialTheme.typography.labelLarge)
+    PaperBackground {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Cockroach Tailoring Measurements",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = s.signInSubtitle,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = s.signInBody,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MutedInk,
+            )
+            Spacer(modifier = Modifier.height(32.dp))
+            if (signingIn) {
+                CircularProgressIndicator()
+            } else {
+                Button(
+                    onClick = onSignInClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(s.signInButton, style = MaterialTheme.typography.labelLarge)
+                }
             }
+            if (error != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = error, color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = s.signInFree,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MutedInk,
+            )
         }
-        if (error != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = error, color = MaterialTheme.colorScheme.error)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = s.signInFree,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MutedGreen,
-        )
     }
 }
 
@@ -331,11 +393,14 @@ fun BookListScreen(
         }
     }
 
+    PaperBackground {
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(s.myBook) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
                 actions = {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = s.shopProfile)
@@ -361,7 +426,7 @@ fun BookListScreen(
                             text = {
                                 Text(
                                     s.language + ": " +
-                                        if (lang == AppLanguage.URDU) "English" else "Roman Urdu"
+                                        if (lang == AppLanguage.URDU) "English" else "اردو"
                                 )
                             },
                             leadingIcon = { Icon(Icons.Filled.Language, contentDescription = null) },
@@ -382,7 +447,11 @@ fun BookListScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onNewEntry) {
+            FloatingActionButton(
+                onClick = onNewEntry,
+                containerColor = InkBlue,
+                contentColor = PaperCard,
+            ) {
                 Icon(Icons.Filled.Add, contentDescription = s.newEntry)
             }
         },
@@ -401,13 +470,21 @@ fun BookListScreen(
                 onClick = onOpenProfile,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(s.searchHint) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = InkBlue,
+                    unfocusedIndicatorColor = RuledBlue,
+                    cursorColor = InkBlue,
+                ),
             )
             Spacer(modifier = Modifier.height(12.dp))
             if (filtered.isEmpty()) {
@@ -418,7 +495,7 @@ fun BookListScreen(
                     Text(
                         text = if (query.isBlank()) s.emptyBook else s.emptySearch,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MutedGreen,
+                        color = MutedInk,
                     )
                 }
             } else {
@@ -429,6 +506,7 @@ fun BookListScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -443,7 +521,7 @@ fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick:
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary,
+            containerColor = PaperCard,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
@@ -473,7 +551,7 @@ fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick:
                     Icon(
                         Icons.Filled.Store,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = PaperCard,
                         modifier = Modifier.size(36.dp),
                     )
                 }
@@ -483,14 +561,14 @@ fun ShopCoverCard(shopName: String, imageBase64: String, s: AppStrings, onClick:
                 Text(
                     text = if (shopName.isNotBlank()) shopName else "Cockroach Tailoring Measurements",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = if (shopName.isNotBlank()) "Cockroach Tailoring Measurements" else s.addShopHint,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MutedInk,
                 )
             }
         }
@@ -514,7 +592,7 @@ fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit) {
                 .padding(14.dp),
         ) {
             Text(
-                text = "No. ${entry.numberShumar} — ${entry.name.ifBlank { "—" }}",
+                text = "${s.fNumber} ${entry.numberShumar} — ${entry.name.ifBlank { "—" }}",
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -528,7 +606,7 @@ fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit) {
                 Text(
                     text = preview,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MutedGreen,
+                    color = InkBlue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -536,7 +614,7 @@ fun EntryCard(entry: Entry, s: AppStrings, onClick: () -> Unit) {
             Text(
                 text = formatDate(entry.updatedAt),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedGreen,
+                color = MutedInk,
             )
         }
     }
@@ -604,10 +682,13 @@ fun EntryEditorScreen(
 
     BackHandler { saveAndClose() }
 
+    PaperBackground {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(if (entry == null) s.newEntry else s.editEntry) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
                 navigationIcon = {
                     IconButton(onClick = { saveAndClose() }) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
@@ -651,7 +732,7 @@ fun EntryEditorScreen(
             MeasurementField(label = s.fGhehra, value = ghehra, onValueChange = { ghehra = it }, hint = s.measureHint)
             MeasurementField(label = s.fShalwar, value = shalwar, onValueChange = { shalwar = it }, hint = s.measureHint)
             MeasurementField(label = s.fPoncha, value = poncha, onValueChange = { poncha = it }, hint = s.measureHint)
-            OutlinedTextField(
+            TextField(
                 value = otherDetails,
                 onValueChange = { otherDetails = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -659,16 +740,25 @@ fun EntryEditorScreen(
                 placeholder = { Text(s.otherHint) },
                 minLines = 2,
                 maxLines = 4,
-                textStyle = MaterialTheme.typography.bodyLarge,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = InkBlue,
+                    unfocusedIndicatorColor = RuledBlue,
+                    cursorColor = InkBlue,
+                ),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = s.saveHint,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedGreen,
+                color = MutedInk,
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
     }
 
     if (showDeleteDialog && entry != null) {
@@ -702,7 +792,7 @@ fun MeasurementField(
     keyboardType: KeyboardType = KeyboardType.Text,
     hint: String? = null,
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = Modifier
@@ -712,7 +802,15 @@ fun MeasurementField(
         placeholder = hint?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        textStyle = MaterialTheme.typography.bodyLarge,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = InkBlue,
+            unfocusedIndicatorColor = RuledBlue,
+            cursorColor = InkBlue,
+        ),
     )
 }
 
@@ -743,11 +841,14 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
 
     BackHandler { onBack() }
 
+    PaperBackground {
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(s.shopProfile) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
@@ -808,7 +909,7 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
                     Icon(
                         Icons.Filled.Store,
                         contentDescription = null,
-                        tint = MutedGreen,
+                        tint = MutedInk,
                         modifier = Modifier.size(64.dp),
                     )
                 }
@@ -823,20 +924,28 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
                 Text(if (pickedUri == null && savedBitmap == null) s.choosePhoto else s.changePhoto)
             }
             Spacer(modifier = Modifier.height(20.dp))
-            OutlinedTextField(
+            TextField(
                 value = shopName,
                 onValueChange = { shopName = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(s.shopName) },
                 placeholder = { Text(s.shopNameHint) },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.titleLarge,
+                textStyle = MaterialTheme.typography.titleLarge.copy(color = InkBlue),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = InkBlue,
+                    unfocusedIndicatorColor = RuledBlue,
+                    cursorColor = InkBlue,
+                ),
             )
             Spacer(modifier = Modifier.height(20.dp))
             if (uploading) {
                 CircularProgressIndicator()
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = s.uploading, color = MutedGreen)
+                Text(text = s.uploading, color = MutedInk)
             } else {
                 Button(
                     onClick = {
@@ -851,10 +960,11 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
             Text(
                 text = s.profileSaved,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MutedGreen,
+                color = MutedInk,
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
     }
 }
 
