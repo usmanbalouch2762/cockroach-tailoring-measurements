@@ -52,6 +52,7 @@ class EntriesRepository(uid: String) {
                         collarStyle = doc.getString("collarStyle") ?: "",
                         daman = doc.getString("daman") ?: "",
                         otherDetails = doc.getString("otherDetails") ?: "",
+                        orderStatus = doc.getString("orderStatus") ?: "",
                         createdAt = doc.getLong("createdAt") ?: 0L,
                         updatedAt = doc.getLong("updatedAt") ?: 0L,
                     )
@@ -87,6 +88,7 @@ class EntriesRepository(uid: String) {
             "collarStyle" to entry.collarStyle,
             "daman" to entry.daman,
             "otherDetails" to entry.otherDetails,
+            "orderStatus" to entry.orderStatus,
             "updatedAt" to now,
         )
         if (entry.id.isBlank()) {
