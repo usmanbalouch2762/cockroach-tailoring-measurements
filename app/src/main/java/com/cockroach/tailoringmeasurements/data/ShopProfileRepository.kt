@@ -19,8 +19,8 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
 /**
- * The tailor's own shop profile — shop name + shop photo.
- * Stored in Firestore at users/{uid}/profile/shop (shopName, shopImageBase64).
+ * The tailor's own shop profile — shop name, tailor name, shop phone + shop photo.
+ * Stored in Firestore at users/{uid}/profile/shop.
  * The photo is stored as a base64 JPEG string (max 512px on the long side,
  * quality 70) so it stays well under Firestore's 1 MB document limit.
  * NO Firebase Storage is used — Storage now needs a paid Blaze billing
@@ -30,6 +30,8 @@ import kotlin.math.roundToInt
  */
 data class ShopProfile(
     val shopName: String = "",
+    val tailorName: String = "",
+    val shopPhone: String = "",
     val shopImageBase64: String = "",
 )
 
@@ -58,6 +60,8 @@ class ShopProfileRepository(uid: String) {
             if (error != null) return@addSnapshotListener
             _profile.value = ShopProfile(
                 shopName = snapshot?.getString("shopName") ?: "",
+                tailorName = snapshot?.getString("tailorName") ?: "",
+                shopPhone = snapshot?.getString("shopPhone") ?: "",
                 shopImageBase64 = snapshot?.getString("shopImageBase64") ?: "",
             )
         }
@@ -68,9 +72,18 @@ class ShopProfileRepository(uid: String) {
         listener = null
     }
 
-    /** Saves the shop name. Keeps the existing photo unless a new one is given. */
-    suspend fun saveProfile(shopName: String, imageBase64: String? = null): Result<Unit> = try {
-        val data = mutableMapOf<String, Any>("shopName" to shopName)
+    /** Saves the shop branding. Keeps the existing photo unless a new one is given. */
+    suspend fun saveProfile(
+        shopName: String,
+        tailorName: String = "",
+        shopPhone: String = "",
+        imageBase64: String? = null,
+    ): Result<Unit> = try {
+        val data = mutableMapOf<String, Any>(
+            "shopName" to shopName,
+            "tailorName" to tailorName,
+            "shopPhone" to shopPhone,
+        )
         if (imageBase64 != null) data["shopImageBase64"] = imageBase64
         profileDoc.set(data, com.google.firebase.firestore.SetOptions.merge()).await()
         Result.success(Unit)
