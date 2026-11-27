@@ -34,6 +34,7 @@ data class AppStrings(
     val cancel: String,
     val fNumber: String,
     val fName: String,
+    val fPhone: String,
     val fLambai: String,
     val fTera: String,
     val fBazo: String,
@@ -45,6 +46,26 @@ data class AppStrings(
     val fShalwar: String,
     val fPoncha: String,
     val fOther: String,
+    val styleTitle: String,
+    val fFrontPocket: String,
+    val fSidePocket: String,
+    val fShalwarPocket: String,
+    val fCollarStyle: String,
+    val fDaman: String,
+    val optYes: String,
+    val optNo: String,
+    val optSingle: String,
+    val optDouble: String,
+    val optNone: String,
+    val optCollar: String,
+    val optBain: String,
+    val optStraight: String,
+    val optRound: String,
+    val slipTitle: String,
+    val slipShare: String,
+    val slipPrint: String,
+    val slipEdit: String,
+    val printStarted: String,
     val otherHint: String,
     val measureHint: String,
     val logout: String,
@@ -81,6 +102,7 @@ val urduStrings = AppStrings(
     cancel = "واپس",
     fNumber = "نمبر شمار",
     fName = "نام",
+    fPhone = "موبائل نمبر",
     fLambai = "لمبائی",
     fTera = "تیرا",
     fBazo = "بازو",
@@ -92,6 +114,26 @@ val urduStrings = AppStrings(
     fShalwar = "شلوار",
     fPoncha = "پونچھا",
     fOther = "دیگر تفصیلات",
+    styleTitle = "سلائی کی تفصیلات",
+    fFrontPocket = "فرنٹ پاکٹ",
+    fSidePocket = "سائیڈ پاکٹ",
+    fShalwarPocket = "شلوار پاکٹ",
+    fCollarStyle = "کالر / بین",
+    fDaman = "دامن",
+    optYes = "ہاں",
+    optNo = "نہیں",
+    optSingle = "سنگل",
+    optDouble = "ڈبل",
+    optNone = "نہیں",
+    optCollar = "کالر",
+    optBain = "بین",
+    optStraight = "سیدھا",
+    optRound = "گول",
+    slipTitle = "ناپ کی پرچی",
+    slipShare = "واٹس ایپ پر بھیجیں",
+    slipPrint = "پرنٹ / PDF",
+    slipEdit = "ترمیم",
+    printStarted = "پرچی پرنٹ کے لیے بھیج دی گئی",
     otherHint = "کچھ خاص ہو تو یہاں لکھیں...",
     measureHint = "ناپ یہاں لکھیں",
     logout = "لاگ آؤٹ کریں",
@@ -128,6 +170,7 @@ val englishStrings = AppStrings(
     cancel = "Cancel",
     fNumber = "Serial No.",
     fName = "Name",
+    fPhone = "Mobile Number",
     fLambai = "Length",
     fTera = "Shoulder",
     fBazo = "Sleeve",
@@ -139,6 +182,26 @@ val englishStrings = AppStrings(
     fShalwar = "Shalwar",
     fPoncha = "Cuff",
     fOther = "Other Details",
+    styleTitle = "Stitching Details",
+    fFrontPocket = "Front Pocket",
+    fSidePocket = "Side Pocket",
+    fShalwarPocket = "Shalwar Pocket",
+    fCollarStyle = "Collar / Bain",
+    fDaman = "Daman",
+    optYes = "Yes",
+    optNo = "No",
+    optSingle = "Single",
+    optDouble = "Double",
+    optNone = "None",
+    optCollar = "Collar",
+    optBain = "Bain",
+    optStraight = "Straight",
+    optRound = "Round",
+    slipTitle = "Measurement Slip",
+    slipShare = "Share on WhatsApp",
+    slipPrint = "Print / PDF",
+    slipEdit = "Edit",
+    printStarted = "Slip sent to print",
     otherHint = "Anything special, write here...",
     measureHint = "Write the measurement here",
     logout = "Sign out",
@@ -156,6 +219,48 @@ val englishStrings = AppStrings(
 
 fun stringsFor(lang: AppLanguage): AppStrings =
     if (lang == AppLanguage.ENGLISH) englishStrings else urduStrings
+
+/**
+ * Style choices store a short key in Firestore ("yes", "single", "collar",
+ * ... — the same keys the web version uses). This maps a key to the
+ * current language's label. An empty/unknown key shows "—".
+ */
+fun styleOptionLabel(s: AppStrings, field: String, key: String): String = when (field) {
+    "frontPocket", "shalwarPocket" -> when (key) {
+        "yes" -> s.optYes
+        "no" -> s.optNo
+        else -> "—"
+    }
+    "sidePocket" -> when (key) {
+        "single" -> s.optSingle
+        "double" -> s.optDouble
+        "none" -> s.optNone
+        else -> "—"
+    }
+    "collarStyle" -> when (key) {
+        "collar" -> s.optCollar
+        "bain" -> s.optBain
+        else -> "—"
+    }
+    "daman" -> when (key) {
+        "straight" -> s.optStraight
+        "round" -> s.optRound
+        else -> "—"
+    }
+    else -> "—"
+}
+
+/** The option keys for each style field, in the web version's order. */
+fun styleOptionKeys(field: String): List<String> = when (field) {
+    "frontPocket", "shalwarPocket" -> listOf("yes", "no")
+    "sidePocket" -> listOf("single", "double", "none")
+    "collarStyle" -> listOf("collar", "bain")
+    "daman" -> listOf("straight", "round")
+    else -> emptyList()
+}
+
+/** The default option key for a style field (what a new entry starts with). */
+fun styleDefaultKey(field: String): String = styleOptionKeys(field).firstOrNull() ?: ""
 
 object LanguagePrefs {
     private const val PREFS = "cockroach_tailoring"
