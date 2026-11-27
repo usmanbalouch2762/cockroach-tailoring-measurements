@@ -1,8 +1,15 @@
 package com.cockroach.tailoringmeasurements
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,7 +54,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +105,11 @@ import com.cockroach.tailoringmeasurements.data.AuthManager
 import com.cockroach.tailoringmeasurements.data.base64ToBitmap
 import com.cockroach.tailoringmeasurements.data.Entry
 import com.cockroach.tailoringmeasurements.data.LanguagePrefs
+import com.cockroach.tailoringmeasurements.data.ShopProfile
 import com.cockroach.tailoringmeasurements.data.stringsFor
+import com.cockroach.tailoringmeasurements.data.styleDefaultKey
+import com.cockroach.tailoringmeasurements.data.styleOptionKeys
+import com.cockroach.tailoringmeasurements.data.styleOptionLabel
 import com.cockroach.tailoringmeasurements.ui.theme.CockroachTailoringTheme
 import com.cockroach.tailoringmeasurements.ui.theme.Gold
 import com.cockroach.tailoringmeasurements.ui.theme.Ink
@@ -114,6 +128,7 @@ sealed interface Screen {
     data object SignIn : Screen
     data object List : Screen
     data class Editor(val entry: Entry?, val nextNumber: Long = 0L) : Screen
+    data class Slip(val entry: Entry) : Screen
     data object Profile : Screen
 }
 
@@ -256,7 +271,7 @@ fun TailoringRoot(lang: AppLanguage, onToggleLanguage: () -> Unit) {
                         s = s,
                         lang = lang,
                         userEmail = currentUser?.email ?: "",
-                        onOpenEntry = { entry -> screen = Screen.Editor(entry) },
+                        onOpenEntry = { entry -> screen = Screen.Slip(entry) },
                         onNewEntry = { screen = Screen.Editor(null, vm.nextNumber()) },
                         onOpenProfile = { screen = Screen.Profile },
                         onToggleLanguage = onToggleLanguage,
@@ -281,6 +296,23 @@ fun TailoringRoot(lang: AppLanguage, onToggleLanguage: () -> Unit) {
                         entry = sc.entry,
                         nextNumber = sc.nextNumber,
                         onBack = { screen = Screen.List },
+                    )
+                }
+            }
+        }
+
+        is Screen.Slip -> {
+            val uid = currentUid
+            if (uid != null) {
+                androidx.compose.runtime.key(uid) {
+                    val vm: EntriesViewModel = viewModel(factory = EntriesViewModelFactory(uid))
+                    SlipScreen(
+                        vm = vm,
+                        s = s,
+                        lang = lang,
+                        entry = sc.entry,
+                        onBack = { screen = Screen.List },
+                        onEdit = { entry -> screen = Screen.Editor(entry) },
                     )
                 }
             }
@@ -636,6 +668,7 @@ fun EntryEditorScreen(
         )
     }
     var name by remember(entry?.id) { mutableStateOf(entry?.name ?: "") }
+    var phone by remember(entry?.id) { mutableStateOf(entry?.phone ?: "") }
     var lambai by remember(entry?.id) { mutableStateOf(entry?.lambai ?: "") }
     var tera by remember(entry?.id) { mutableStateOf(entry?.tera ?: "") }
     var bazo by remember(entry?.id) { mutableStateOf(entry?.bazo ?: "") }
@@ -646,14 +679,31 @@ fun EntryEditorScreen(
     var ghehra by remember(entry?.id) { mutableStateOf(entry?.ghehra ?: "") }
     var shalwar by remember(entry?.id) { mutableStateOf(entry?.shalwar ?: "") }
     var poncha by remember(entry?.id) { mutableStateOf(entry?.poncha ?: "") }
+    // Style choices — a new entry starts on the first option of each;
+    // an old entry (saved before styles existed) starts there too.
+    var frontPocket by remember(entry?.id) {
+        mutableStateOf(entry?.frontPocket?.ifBlank { null } ?: styleDefaultKey("frontPocket"))
+    }
+    var sidePocket by remember(entry?.id) {
+        mutableStateOf(entry?.sidePocket?.ifBlank { null } ?: styleDefaultKey("sidePocket"))
+    }
+    var shalwarPocket by remember(entry?.id) {
+        mutableStateOf(entry?.shalwarPocket?.ifBlank { null } ?: styleDefaultKey("shalwarPocket"))
+    }
+    var collarStyle by remember(entry?.id) {
+        mutableStateOf(entry?.collarStyle?.ifBlank { null } ?: styleDefaultKey("collarStyle"))
+    }
+    var daman by remember(entry?.id) {
+        mutableStateOf(entry?.daman?.ifBlank { null } ?: styleDefaultKey("daman"))
+    }
     var otherDetails by remember(entry?.id) { mutableStateOf(entry?.otherDetails ?: "") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     val saving by vm.saving.collectAsState()
 
     fun isEmpty(): Boolean {
-        return name.isBlank() && lambai.isBlank() && tera.isBlank() && bazo.isBlank() &&
-            chati.isBlank() && kamer.isBlank() && hip.isBlank() && gala.isBlank() &&
-            ghehra.isBlank() && shalwar.isBlank() && poncha.isBlank() &&
+        return name.isBlank() && phone.isBlank() && lambai.isBlank() && tera.isBlank() &&
+            bazo.isBlank() && chati.isBlank() && kamer.isBlank() && hip.isBlank() &&
+            gala.isBlank() && ghehra.isBlank() && shalwar.isBlank() && poncha.isBlank() &&
             otherDetails.isBlank()
     }
 
@@ -665,6 +715,7 @@ fun EntryEditorScreen(
         val toSave = (entry ?: Entry()).copy(
             numberShumar = number.filter { it.isDigit() }.toLongOrNull() ?: 0L,
             name = name.trim(),
+            phone = phone.trim(),
             lambai = lambai.trim(),
             tera = tera.trim(),
             bazo = bazo.trim(),
@@ -675,6 +726,11 @@ fun EntryEditorScreen(
             ghehra = ghehra.trim(),
             shalwar = shalwar.trim(),
             poncha = poncha.trim(),
+            frontPocket = frontPocket,
+            sidePocket = sidePocket,
+            shalwarPocket = shalwarPocket,
+            collarStyle = collarStyle,
+            daman = daman,
             otherDetails = otherDetails.trim(),
         )
         vm.saveEntry(toSave) { onBack() }
@@ -722,16 +778,105 @@ fun EntryEditorScreen(
                 keyboardType = KeyboardType.Number,
             )
             MeasurementField(label = s.fName, value = name, onValueChange = { name = it })
-            MeasurementField(label = s.fLambai, value = lambai, onValueChange = { lambai = it }, hint = s.measureHint)
-            MeasurementField(label = s.fTera, value = tera, onValueChange = { tera = it }, hint = s.measureHint)
-            MeasurementField(label = s.fBazo, value = bazo, onValueChange = { bazo = it }, hint = s.measureHint)
-            MeasurementField(label = s.fChati, value = chati, onValueChange = { chati = it }, hint = s.measureHint)
-            MeasurementField(label = s.fKamer, value = kamer, onValueChange = { kamer = it }, hint = s.measureHint)
-            MeasurementField(label = s.fHip, value = hip, onValueChange = { hip = it }, hint = s.measureHint)
-            MeasurementField(label = s.fGala, value = gala, onValueChange = { gala = it }, hint = s.measureHint)
-            MeasurementField(label = s.fGhehra, value = ghehra, onValueChange = { ghehra = it }, hint = s.measureHint)
-            MeasurementField(label = s.fShalwar, value = shalwar, onValueChange = { shalwar = it }, hint = s.measureHint)
-            MeasurementField(label = s.fPoncha, value = poncha, onValueChange = { poncha = it }, hint = s.measureHint)
+            MeasurementField(
+                label = s.fPhone,
+                value = phone,
+                onValueChange = { phone = it },
+                keyboardType = KeyboardType.Phone,
+            )
+            MeasurementField(
+                label = s.fLambai, value = lambai,
+                onValueChange = { lambai = it }, hint = s.measureHint,
+                onAppendFraction = { lambai += it },
+            )
+            MeasurementField(
+                label = s.fTera, value = tera,
+                onValueChange = { tera = it }, hint = s.measureHint,
+                onAppendFraction = { tera += it },
+            )
+            MeasurementField(
+                label = s.fBazo, value = bazo,
+                onValueChange = { bazo = it }, hint = s.measureHint,
+                onAppendFraction = { bazo += it },
+            )
+            MeasurementField(
+                label = s.fChati, value = chati,
+                onValueChange = { chati = it }, hint = s.measureHint,
+                onAppendFraction = { chati += it },
+            )
+            MeasurementField(
+                label = s.fKamer, value = kamer,
+                onValueChange = { kamer = it }, hint = s.measureHint,
+                onAppendFraction = { kamer += it },
+            )
+            MeasurementField(
+                label = s.fHip, value = hip,
+                onValueChange = { hip = it }, hint = s.measureHint,
+                onAppendFraction = { hip += it },
+            )
+            MeasurementField(
+                label = s.fGala, value = gala,
+                onValueChange = { gala = it }, hint = s.measureHint,
+                onAppendFraction = { gala += it },
+            )
+            MeasurementField(
+                label = s.fGhehra, value = ghehra,
+                onValueChange = { ghehra = it }, hint = s.measureHint,
+                onAppendFraction = { ghehra += it },
+            )
+            MeasurementField(
+                label = s.fShalwar, value = shalwar,
+                onValueChange = { shalwar = it }, hint = s.measureHint,
+                onAppendFraction = { shalwar += it },
+            )
+            MeasurementField(
+                label = s.fPoncha, value = poncha,
+                onValueChange = { poncha = it }, hint = s.measureHint,
+                onAppendFraction = { poncha += it },
+            )
+            // Style choices — after Poncha, before Other Details.
+            Text(
+                text = s.styleTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+            )
+            StyleDropdown(
+                label = s.fFrontPocket,
+                field = "frontPocket",
+                value = frontPocket,
+                onValueChange = { frontPocket = it },
+                s = s,
+            )
+            StyleDropdown(
+                label = s.fSidePocket,
+                field = "sidePocket",
+                value = sidePocket,
+                onValueChange = { sidePocket = it },
+                s = s,
+            )
+            StyleDropdown(
+                label = s.fShalwarPocket,
+                field = "shalwarPocket",
+                value = shalwarPocket,
+                onValueChange = { shalwarPocket = it },
+                s = s,
+            )
+            StyleDropdown(
+                label = s.fCollarStyle,
+                field = "collarStyle",
+                value = collarStyle,
+                onValueChange = { collarStyle = it },
+                s = s,
+            )
+            StyleDropdown(
+                label = s.fDaman,
+                field = "daman",
+                value = daman,
+                onValueChange = { daman = it },
+                s = s,
+            )
             TextField(
                 value = otherDetails,
                 onValueChange = { otherDetails = it },
@@ -791,27 +936,107 @@ fun MeasurementField(
     onValueChange: (String) -> Unit,
     keyboardType: KeyboardType = KeyboardType.Text,
     hint: String? = null,
+    /** When set, ¼ ½ ¾ buttons appear above the field; tapping one appends it. */
+    onAppendFraction: ((String) -> Unit)? = null,
 ) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
+    Column(modifier = Modifier.padding(bottom = 10.dp)) {
+        if (onAppendFraction != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(bottom = 4.dp),
+            ) {
+                for (frac in listOf("¼", "½", "¾")) {
+                    OutlinedButton(
+                        onClick = { onAppendFraction(frac) },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 10.dp, vertical = 2.dp
+                        ),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text(frac, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(label) },
+            placeholder = hint?.let { { Text(it) } },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                focusedIndicatorColor = InkBlue,
+                unfocusedIndicatorColor = RuledBlue,
+                cursorColor = InkBlue,
+            ),
+        )
+    }
+}
+
+/**
+ * One style choice — a dropdown with the Urdu/English option labels.
+ * Stores the short option key ("yes", "single", "collar", ...) in Firestore.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StyleDropdown(
+    label: String,
+    field: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    s: AppStrings,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = styleOptionKeys(field)
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp),
-        label = { Text(label) },
-        placeholder = hint?.let { { Text(it) } },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            focusedIndicatorColor = InkBlue,
-            unfocusedIndicatorColor = RuledBlue,
-            cursorColor = InkBlue,
-        ),
-    )
+    ) {
+        TextField(
+            value = styleOptionLabel(s, field, value),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = InkBlue),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                disabledContainerColor = Color.Transparent,
+                focusedIndicatorColor = InkBlue,
+                unfocusedIndicatorColor = RuledBlue,
+                cursorColor = InkBlue,
+            ),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            for (key in options) {
+                DropdownMenuItem(
+                    text = { Text(styleOptionLabel(s, field, key)) },
+                    onClick = {
+                        onValueChange(key)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -966,6 +1191,360 @@ fun ShopProfileScreen(vm: EntriesViewModel, s: AppStrings, onBack: () -> Unit) {
         }
     }
     }
+}
+
+/**
+ * The full measurement slip for one entry — shop name + logo, serial, name,
+ * phone, all 10 measurements, the 5 style choices and Other Details.
+ * Buttons: Edit, Share (plain-text slip, works with WhatsApp), Print/PDF
+ * (Android PrintManager — the slip renders as HTML in a WebView).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SlipScreen(
+    vm: EntriesViewModel,
+    s: AppStrings,
+    lang: AppLanguage,
+    entry: Entry,
+    onBack: () -> Unit,
+    onEdit: (Entry) -> Unit,
+) {
+    val context = LocalContext.current
+    val profile by vm.profile.collectAsState()
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    // Strong reference to the print WebView — without it the WebView can be
+    // garbage-collected before the page finishes loading and nothing prints.
+    val printWebView = remember { mutableStateOf<WebView?>(null) }
+
+    fun shareSlip() {
+        val text = buildSlipText(s, profile.shopName, entry)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, s.slipShare))
+    }
+
+    fun printSlip() {
+        val webView = WebView(context)
+        printWebView.value = webView
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                val printManager =
+                    context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+                val jobName = "Cockroach Slip ${entry.numberShumar}"
+                printManager.print(
+                    jobName,
+                    view.createPrintDocumentAdapter(),
+                    PrintAttributes.Builder().build(),
+                )
+                Toast.makeText(context, s.printStarted, Toast.LENGTH_SHORT).show()
+            }
+        }
+        webView.loadDataWithBaseURL(
+            null,
+            buildSlipHtml(s, profile, entry, lang == AppLanguage.URDU),
+            "text/html",
+            "UTF-8",
+            null,
+        )
+    }
+
+    BackHandler { onBack() }
+
+    PaperBackground {
+    Scaffold(
+        containerColor = Color.Transparent,
+        topBar = {
+            TopAppBar(
+                title = { Text(s.slipTitle) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PaperCream),
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = s.cancel)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showDeleteDialog = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = s.deleteButton)
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // Shop header — logo + shop name, like the top of a paper slip.
+            Card(
+                colors = CardDefaults.cardColors(containerColor = PaperCard),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val bitmap = remember(profile.shopImageBase64) {
+                        if (profile.shopImageBase64.isNotBlank())
+                            base64ToBitmap(profile.shopImageBase64) else null
+                    }
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = s.shopPhoto,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (profile.shopName.isNotBlank()) profile.shopName
+                                else "Cockroach Tailoring Measurements",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Ink,
+                        )
+                        Text(
+                            text = "${s.fNumber} ${entry.numberShumar}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkBlue,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = entry.name.ifBlank { "—" },
+                style = MaterialTheme.typography.headlineSmall,
+                color = Ink,
+            )
+            if (entry.phone.isNotBlank()) {
+                Text(
+                    text = entry.phone,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MutedInk,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            // Measurements — two per row, label small, value blue ink.
+            val measures = listOf(
+                s.fLambai to entry.lambai,
+                s.fTera to entry.tera,
+                s.fBazo to entry.bazo,
+                s.fChati to entry.chati,
+                s.fKamer to entry.kamer,
+                s.fHip to entry.hip,
+                s.fGala to entry.gala,
+                s.fGhehra to entry.ghehra,
+                s.fShalwar to entry.shalwar,
+                s.fPoncha to entry.poncha,
+            )
+            for (row in measures.chunked(2)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                ) {
+                    for ((label, value) in row) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MutedInk,
+                            )
+                            Text(
+                                text = value.ifBlank { "—" },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkBlue,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = s.styleTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+            )
+            val styles = listOf(
+                s.fFrontPocket to styleOptionLabel(s, "frontPocket", entry.frontPocket),
+                s.fSidePocket to styleOptionLabel(s, "sidePocket", entry.sidePocket),
+                s.fShalwarPocket to styleOptionLabel(s, "shalwarPocket", entry.shalwarPocket),
+                s.fCollarStyle to styleOptionLabel(s, "collarStyle", entry.collarStyle),
+                s.fDaman to styleOptionLabel(s, "daman", entry.daman),
+            )
+            for ((label, value) in styles) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MutedInk)
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = InkBlue,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (entry.otherDetails.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = s.fOther,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink,
+                )
+                Text(
+                    text = entry.otherDetails,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkBlue,
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = { onEdit(entry) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(s.slipEdit, style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = { shareSlip() },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(s.slipShare, style = MaterialTheme.typography.labelLarge)
+                }
+                OutlinedButton(
+                    onClick = { printSlip() },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(s.slipPrint, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(s.deleteTitle) },
+            text = { Text(s.deleteBody) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    vm.deleteEntry(entry.id)
+                    onBack()
+                }) {
+                    Text(s.deleteButton, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text(s.cancel)
+                }
+            },
+        )
+    }
+}
+
+/** Plain-text slip for sharing (WhatsApp etc.) — same layout as the web version. */
+fun buildSlipText(s: AppStrings, shopName: String, entry: Entry): String {
+    val lines = mutableListOf<String>()
+    lines += if (shopName.isNotBlank()) shopName else "Cockroach Tailoring Measurements"
+    lines += "${s.fNumber}: ${entry.numberShumar}"
+    lines += "${s.fName}: ${entry.name}"
+    if (entry.phone.isNotBlank()) lines += "${s.fPhone}: ${entry.phone}"
+    val measures = listOf(
+        s.fLambai to entry.lambai,
+        s.fTera to entry.tera,
+        s.fBazo to entry.bazo,
+        s.fChati to entry.chati,
+        s.fKamer to entry.kamer,
+        s.fHip to entry.hip,
+        s.fGala to entry.gala,
+        s.fGhehra to entry.ghehra,
+        s.fShalwar to entry.shalwar,
+        s.fPoncha to entry.poncha,
+    )
+    for ((label, value) in measures) lines += "$label: ${value.ifBlank { "—" }}"
+    lines += "${s.fFrontPocket}: ${styleOptionLabel(s, "frontPocket", entry.frontPocket)}"
+    lines += "${s.fSidePocket}: ${styleOptionLabel(s, "sidePocket", entry.sidePocket)}"
+    lines += "${s.fShalwarPocket}: ${styleOptionLabel(s, "shalwarPocket", entry.shalwarPocket)}"
+    lines += "${s.fCollarStyle}: ${styleOptionLabel(s, "collarStyle", entry.collarStyle)}"
+    lines += "${s.fDaman}: ${styleOptionLabel(s, "daman", entry.daman)}"
+    lines += "${s.fOther}: ${entry.otherDetails.ifBlank { "—" }}"
+    return lines.joinToString("\n")
+}
+
+private fun escapeHtml(text: String): String = text
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace("\"", "&quot;")
+
+/** Printable HTML slip — shop header, measurements table, styles, notes. */
+fun buildSlipHtml(s: AppStrings, profile: ShopProfile, entry: Entry, rtl: Boolean): String {
+    val measures = listOf(
+        s.fLambai to entry.lambai,
+        s.fTera to entry.tera,
+        s.fBazo to entry.bazo,
+        s.fChati to entry.chati,
+        s.fKamer to entry.kamer,
+        s.fHip to entry.hip,
+        s.fGala to entry.gala,
+        s.fGhehra to entry.ghehra,
+        s.fShalwar to entry.shalwar,
+        s.fPoncha to entry.poncha,
+    )
+    val measureRows = measures.joinToString("") { (label, value) ->
+        "<tr><td>${escapeHtml(label)}</td><td><b>${escapeHtml(value.ifBlank { "—" })}</b></td></tr>"
+    }
+    val styleRows = listOf(
+        s.fFrontPocket to styleOptionLabel(s, "frontPocket", entry.frontPocket),
+        s.fSidePocket to styleOptionLabel(s, "sidePocket", entry.sidePocket),
+        s.fShalwarPocket to styleOptionLabel(s, "shalwarPocket", entry.shalwarPocket),
+        s.fCollarStyle to styleOptionLabel(s, "collarStyle", entry.collarStyle),
+        s.fDaman to styleOptionLabel(s, "daman", entry.daman),
+    ).joinToString("") { (label, value) ->
+        "<tr><td>${escapeHtml(label)}</td><td><b>${escapeHtml(value)}</b></td></tr>"
+    }
+    val logo = if (profile.shopImageBase64.isNotBlank())
+        "<img src=\"data:image/jpeg;base64,${profile.shopImageBase64}\" style=\"width:64px;height:64px;object-fit:cover;\"/>"
+    else ""
+    val shopName = if (profile.shopName.isNotBlank()) profile.shopName
+        else "Cockroach Tailoring Measurements"
+    val dir = if (rtl) "rtl" else "ltr"
+    return """<html><head><meta charset="utf-8">
+<style>body{font-family:sans-serif;color:#211f19;margin:16px}h1{color:#134e39;font-size:22px;margin:4px 0}h2{color:#211f19;font-size:20px;margin:8px 0 2px}.head{border-bottom:2px solid #134e39;padding-bottom:8px;margin-bottom:12px}.serial{color:#1e3a9e;font-weight:bold}table{width:100%;border-collapse:collapse;margin:8px 0}td{border:1px solid #d4cdbc;padding:6px 8px}td:first-child{color:#655f54}.notes{border-top:1px solid #d4cdbc;padding-top:8px;white-space:pre-wrap}.phone{direction:ltr;text-align:right;color:#655f54}</style>
+</head><body dir="$dir"><div class="head">$logo<h1>${escapeHtml(shopName)}</h1></div>
+<h2>${escapeHtml(entry.name.ifBlank { "—" })}</h2><div class="serial">${escapeHtml(s.fNumber)} ${entry.numberShumar}</div>
+${if (entry.phone.isNotBlank()) "<div class=\"phone\">${escapeHtml(entry.phone)}</div>" else ""}
+<table>$measureRows</table>
+<h3>${escapeHtml(s.styleTitle)}</h3><table>$styleRows</table>
+<div class="notes"><b>${escapeHtml(s.fOther)}</b><br/>${escapeHtml(entry.otherDetails.ifBlank { "—" })}</div>
+</body></html>"""
 }
 
 private fun formatDate(millis: Long): String {
