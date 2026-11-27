@@ -2,15 +2,15 @@ package com.cockroach.tailoringmeasurements.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Cockroach Tailoring Measurements palette — dark green + ivory + gold. Clean, paper-like, NOT neon.
-val DeepGreen = Color(0xFF1E3A2F)
-val DeepGreenDark = Color(0xFF122019)
-val DeepGreenSurface = Color(0xFF1A2B22)
-val Ivory = Color(0xFFFAF6EF)
-val IvoryCard = Color(0xFFFFFFFF)
+// Paper measurement-book palette — cream aged paper, ruled blue lines,
+// red margin line, handwritten values in blue pen ink. Like the real book.
+val PaperCream = Color(0xFFF7F1DE)
+val PaperCard = Color(0xFFFFFBF0)
+val RuledBlue = Color(0xFFB9CFE8)
+val MarginRed = Color(0xFFD08A8A)
+val InkBlue = Color(0xFF1E3A9E)
+val Ink = Color(0xFF222222)
+val MutedInk = Color(0xFF6B6B5E)
 val Gold = Color(0xFFC9A227)
 val GoldDark = Color(0xFF9A7B1A)
-val Ink = Color(0xFF1C1C1C)
-val MutedGreen = Color(0xFF5A6B60)
-val SoftGreenBg = Color(0xFFE9EFEA)
 val DangerRed = Color(0xFFB3261E)
