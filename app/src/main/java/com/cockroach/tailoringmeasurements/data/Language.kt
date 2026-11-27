@@ -79,6 +79,27 @@ data class AppStrings(
     val save: String,
     val profileSaved: String,
     val uploading: String,
+    // Naap Nama upgrade
+    val appName: String,
+    val tagline: String,
+    val statusTitle: String,
+    val optStitching: String,
+    val optReady: String,
+    val optDelivered: String,
+    val optRoundCollar: String,
+    val darkMode: String,
+    val cuttingMode: String,
+    val shareSlipImage: String,
+    val readyWhatsApp: String,
+    val readyMessage: String,
+    val voiceSearch: String,
+    val voiceUnavailable: String,
+    val tailorName: String,
+    val tailorNameHint: String,
+    val shopPhone: String,
+    val shopPhoneHint: String,
+    val next: String,
+    val edit: String,
 )
 
 val urduStrings = AppStrings(
@@ -147,6 +168,26 @@ val urduStrings = AppStrings(
     save = "محفوظ کریں",
     profileSaved = "دکان کی پروفائل محفوظ ہو گئی",
     uploading = "تصویر محفوظ ہو رہی ہے...",
+    appName = "ناپ نامہ",
+    tagline = "ہر ناپ محفوظ، ہر سلائی بے عیب",
+    statusTitle = "سوٹ کی حالت",
+    optStitching = "زیرِ سلائی",
+    optReady = "تیار ہے",
+    optDelivered = "حوالے کر دیا",
+    optRoundCollar = "گول گلا",
+    darkMode = "ڈارک موڈ",
+    cuttingMode = "کٹنگ ماسٹر موڈ",
+    shareSlipImage = "پرچی تصویر بھیجیں",
+    readyWhatsApp = "تیار ہے — واٹس ایپ",
+    readyMessage = "آپ کا سوٹ تیار ہے",
+    voiceSearch = "آواز سے ڈھونڈیں",
+    voiceUnavailable = "آواز کی تلاش اس فون پر نہیں چلتی",
+    tailorName = "درزی کا نام",
+    tailorNameHint = "اپنا نام لکھیں",
+    shopPhone = "دکان کا فون نمبر",
+    shopPhoneHint = "دکان کا موبائل نمبر لکھیں",
+    next = "اگلا",
+    edit = "ترمیم",
 )
 
 val englishStrings = AppStrings(
@@ -215,6 +256,26 @@ val englishStrings = AppStrings(
     save = "Save",
     profileSaved = "Shop profile saved",
     uploading = "Saving photo...",
+    appName = "Naap Nama",
+    tagline = "Every measurement safe, every stitch flawless",
+    statusTitle = "Order Status",
+    optStitching = "Stitching",
+    optReady = "Ready",
+    optDelivered = "Delivered",
+    optRoundCollar = "Round Neck",
+    darkMode = "Dark Mode",
+    cuttingMode = "Cutting Master Mode",
+    shareSlipImage = "Share Slip as Image",
+    readyWhatsApp = "Suit Ready — WhatsApp",
+    readyMessage = "Your suit is ready",
+    voiceSearch = "Voice Search",
+    voiceUnavailable = "Voice search is not available on this phone",
+    tailorName = "Tailor Name",
+    tailorNameHint = "Write your name",
+    shopPhone = "Shop Phone Number",
+    shopPhoneHint = "Write the shop mobile number",
+    next = "Next",
+    edit = "Edit",
 )
 
 fun stringsFor(lang: AppLanguage): AppStrings =
@@ -240,6 +301,7 @@ fun styleOptionLabel(s: AppStrings, field: String, key: String): String = when (
     "collarStyle" -> when (key) {
         "collar" -> s.optCollar
         "bain" -> s.optBain
+        "round" -> s.optRoundCollar
         else -> "—"
     }
     "daman" -> when (key) {
@@ -254,7 +316,7 @@ fun styleOptionLabel(s: AppStrings, field: String, key: String): String = when (
 fun styleOptionKeys(field: String): List<String> = when (field) {
     "frontPocket", "shalwarPocket" -> listOf("yes", "no")
     "sidePocket" -> listOf("single", "double", "none")
-    "collarStyle" -> listOf("collar", "bain")
+    "collarStyle" -> listOf("collar", "bain", "round")
     "daman" -> listOf("straight", "round")
     else -> emptyList()
 }
@@ -262,9 +324,23 @@ fun styleOptionKeys(field: String): List<String> = when (field) {
 /** The default option key for a style field (what a new entry starts with). */
 fun styleDefaultKey(field: String): String = styleOptionKeys(field).firstOrNull() ?: ""
 
+/** Order status keys, in the register's order. */
+fun orderStatusKeys(): List<String> = listOf("stitching", "ready", "delivered")
+
+/** Normalises a stored status — "" (old entries) means زیرِ سلائی. */
+fun orderStatusKey(raw: String): String =
+    if (raw in orderStatusKeys()) raw else "stitching"
+
+fun orderStatusLabel(s: AppStrings, key: String): String = when (orderStatusKey(key)) {
+    "ready" -> s.optReady
+    "delivered" -> s.optDelivered
+    else -> s.optStitching
+}
+
 object LanguagePrefs {
     private const val PREFS = "cockroach_tailoring"
     private const val KEY = "language"
+    private const val DARK_KEY = "dark_mode"
 
     fun load(context: Context): AppLanguage {
         val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -275,6 +351,16 @@ object LanguagePrefs {
     fun save(context: Context, lang: AppLanguage) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY, if (lang == AppLanguage.ENGLISH) "en" else "ur")
+            .apply()
+    }
+
+    fun loadDarkMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(DARK_KEY, false)
+
+    fun saveDarkMode(context: Context, dark: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(DARK_KEY, dark)
             .apply()
     }
 }
