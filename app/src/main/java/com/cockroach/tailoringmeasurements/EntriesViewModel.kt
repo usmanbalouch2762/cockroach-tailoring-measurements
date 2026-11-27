@@ -67,6 +67,8 @@ class EntriesViewModel(uid: String) : ViewModel() {
      */
     fun saveShopProfile(
         shopName: String,
+        tailorName: String = "",
+        shopPhone: String = "",
         photoUri: Uri?,
         context: Context,
         onDone: () -> Unit = {},
@@ -83,7 +85,7 @@ class EntriesViewModel(uid: String) : ViewModel() {
                     return@launch
                 }
             }
-            val result = profileRepo.saveProfile(shopName, imageBase64)
+            val result = profileRepo.saveProfile(shopName, tailorName, shopPhone, imageBase64)
             _uploading.value = false
             result.onSuccess { onDone() }.onFailure { _error.value = it.message }
         }
