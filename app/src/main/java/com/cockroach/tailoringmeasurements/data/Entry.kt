@@ -40,6 +40,12 @@ data class Entry(
     val collarStyle: String = "",
     val daman: String = "",
     val otherDetails: String = "",
+    /**
+     * Order status — "stitching" | "ready" | "delivered".
+     * "" means an entry saved before statuses existed: it is shown
+     * as زیرِ سلائی (stitching), so old entries keep loading fine.
+     */
+    val orderStatus: String = "",
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 )
