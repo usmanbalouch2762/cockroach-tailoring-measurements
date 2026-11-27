@@ -3,12 +3,13 @@ package com.cockroach.tailoringmeasurements.data
 import android.content.Context
 
 /**
- * Bilingual UI — English + Roman Urdu (Urdu written in Latin letters).
- * The user asked for both, default Roman Urdu, with a toggle in the menu.
- * Field labels use the user's exact spellings:
- * Number Shumar, Name, Lambai, Tera, Bazo, Chati, Kamer, Hip,
- * Gala, Ghehra, Shalwar, Poncha, Other Details.
- * The choice is saved on the phone and remembered after restart.
+ * دو زبانی UI — انگریزی + اردو (اردو رسم الخط)۔
+ * صارف نے کہا: ایپ رومن اردو میں نہ ہو، اردو رسم الخط میں ہو۔
+ * پہلے سے طے شدہ زبان اردو ہے، مینیو میں تبدیل کی جا سکتی ہے۔
+ * کھیتوں کے نام صارف کے اپنے الفاظ ہیں:
+ * نمبر شمار، نام، لمبائی، تیرا، بازو، چھاتی، کمر،
+ * ہپ، گلا، گھیرا، شلوار، پونچھا، دیگر تفصیلات۔
+ * انتخاب فون پر محفوظ رہتا ہے اور دوبارہ کھولنے پر یاد رہتا ہے۔
  */
 enum class AppLanguage { URDU, ENGLISH }
 
@@ -60,50 +61,50 @@ data class AppStrings(
 )
 
 val urduStrings = AppStrings(
-    signInSubtitle = "Darzi ki naap kitab",
-    signInBody = "Apne grahakon ki naap Gmail se save karein. Phone kharab ho ya naya phone lo — Gmail se login karte hi purani kitab wapas mil jayegi. Kitab ki koi limit nahi.",
-    signInButton = "Gmail se Login karein",
-    signInFree = "Login free hai — koi paisa nahi. Aapki kitab sirf aap dekh sakte hain.",
-    signInError = "Login nahi ho saka — internet check karein aur dobara koshish karein",
-    myBook = "Meri Kitab",
-    searchHint = "Naam ya number dhoondhein...",
-    emptyBook = "Abhi koi naap nahi hai.\nNeeche + dabayein aur pehla grahak likhein.",
-    emptySearch = "Kuch nahi mila.",
-    addShopHint = "Dukaan ka naam aur tasveer add karein",
-    noShopName = "Dukaan ka naam nahi likha",
-    newEntry = "Naya Grahak",
-    editEntry = "Naap badlein",
-    saveHint = "Wapas dabate hi naap save ho jayegi.",
-    deleteTitle = "Ye naap delete karein?",
-    deleteBody = "Ye naap hamesha ke liye delete ho jayegi.",
-    deleteButton = "Delete karein",
-    cancel = "Wapas",
-    fNumber = "Number Shumar",
-    fName = "Name",
-    fLambai = "Lambai",
-    fTera = "Tera",
-    fBazo = "Bazo",
-    fChati = "Chati",
-    fKamer = "Kamer",
-    fHip = "Hip",
-    fGala = "Gala",
-    fGhehra = "Ghehra",
-    fShalwar = "Shalwar",
-    fPoncha = "Poncha",
-    fOther = "Other Details",
-    otherHint = "Kuch khaas ho to yahan likhein...",
-    measureHint = "Naap yahan likhein",
-    logout = "Logout karein",
-    shopProfile = "Dukaan ki Profile",
-    language = "Language",
-    shopName = "Dukaan ka Naam",
-    shopNameHint = "Apni dukaan ka naam likhein",
-    shopPhoto = "Dukaan ki Tasveer",
-    choosePhoto = "Tasveer chunain",
-    changePhoto = "Tasveer badlein",
-    save = "Save karein",
-    profileSaved = "Dukaan ki profile save ho gayi",
-    uploading = "Tasveer save ho rahi hai...",
+    signInSubtitle = "درزی کی ناپ کتاب",
+    signInBody = "اپنے گاہکوں کی ناپ جی میل سے محفوظ کریں۔ فون خراب ہو یا نیا فون لیں — اسی جی میل سے لاگ ان کرتے ہی پرانی کتاب واپس مل جائے گی۔ کتاب کی کوئی حد نہیں۔",
+    signInButton = "جی میل سے لاگ ان کریں",
+    signInFree = "لاگ ان مفت ہے — کوئی پیسہ نہیں۔ آپ کی کتاب صرف آپ دیکھ سکتے ہیں۔",
+    signInError = "لاگ ان نہیں ہو سکا — انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں",
+    myBook = "میری کتاب",
+    searchHint = "نام یا نمبر ڈھونڈیں...",
+    emptyBook = "ابھی کوئی ناپ نہیں ہے۔\nنیچے + دبائیں اور پہلا گاہک لکھیں۔",
+    emptySearch = "کچھ نہیں ملا۔",
+    addShopHint = "دکان کا نام اور تصویر شامل کریں",
+    noShopName = "دکان کا نام نہیں لکھا",
+    newEntry = "نیا گاہک",
+    editEntry = "ناپ بدلیں",
+    saveHint = "واپس دباتے ہی ناپ محفوظ ہو جائے گی۔",
+    deleteTitle = "یہ ناپ حذف کریں؟",
+    deleteBody = "یہ ناپ ہمیشہ کے لیے حذف ہو جائے گی۔",
+    deleteButton = "حذف کریں",
+    cancel = "واپس",
+    fNumber = "نمبر شمار",
+    fName = "نام",
+    fLambai = "لمبائی",
+    fTera = "تیرا",
+    fBazo = "بازو",
+    fChati = "چھاتی",
+    fKamer = "کمر",
+    fHip = "ہپ",
+    fGala = "گلا",
+    fGhehra = "گھیرا",
+    fShalwar = "شلوار",
+    fPoncha = "پونچھا",
+    fOther = "دیگر تفصیلات",
+    otherHint = "کچھ خاص ہو تو یہاں لکھیں...",
+    measureHint = "ناپ یہاں لکھیں",
+    logout = "لاگ آؤٹ کریں",
+    shopProfile = "دکان کی پروفائل",
+    language = "زبان",
+    shopName = "دکان کا نام",
+    shopNameHint = "اپنی دکان کا نام لکھیں",
+    shopPhoto = "دکان کی تصویر",
+    choosePhoto = "تصویر چنیں",
+    changePhoto = "تصویر بدلیں",
+    save = "محفوظ کریں",
+    profileSaved = "دکان کی پروفائل محفوظ ہو گئی",
+    uploading = "تصویر محفوظ ہو رہی ہے...",
 )
 
 val englishStrings = AppStrings(
