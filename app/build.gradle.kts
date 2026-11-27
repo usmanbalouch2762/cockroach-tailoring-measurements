@@ -33,8 +33,8 @@ android {
             storePassword = "cockroach"
             keyAlias = "cockroach-debug"
             keyPassword = "cockroach"
-            v1SigningEnabled = true
-            v2SigningEnabled = true
+            isV1SigningEnabled = true
+            isV2SigningEnabled = true
         }
     }
 
